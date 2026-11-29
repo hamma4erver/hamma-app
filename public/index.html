@@ -3502,23 +3502,25 @@
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(null); });
 
-        // Phones: the panels are bottom sheets. Drag the top of the sheet down to close it.
+        // Phones: the panels are side drawers. Swipe left on the drawer to close it.
         if (window.HAMMA_PHONE) {
             pairs.forEach(([b, p]) => {
-                let y0 = null, dy = 0;
-                p.addEventListener('touchstart', (e) => {
-                    const y = e.touches[0].clientY;
-                    if (y - p.getBoundingClientRect().top < 56 && p.scrollTop <= 0) { y0 = y; dy = 0; p.style.transition = 'none'; }
-                }, { passive: true });
+                let x0 = null, y0 = 0, dx = 0, dragging = false;
+                p.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; }, { passive: true });
                 p.addEventListener('touchmove', (e) => {
-                    if (y0 === null) return;
-                    dy = Math.max(0, e.touches[0].clientY - y0);
-                    p.style.transform = 'translateY(' + dy + 'px)';
+                    if (x0 === null) return;
+                    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+                    if (!dragging) {
+                        if (mx < -8 && Math.abs(mx) > Math.abs(my) * 1.5) { dragging = true; p.style.transition = 'none'; } else return;
+                    }
+                    dx = Math.min(0, mx);
+                    p.style.transform = 'translateX(' + dx + 'px)';
                 }, { passive: true });
                 const end = () => {
-                    if (y0 === null) return;
-                    const shouldClose = dy > 70;
-                    y0 = null; dy = 0;
+                    if (x0 === null) return;
+                    const wasDragging = dragging, shouldClose = dx < -70;
+                    x0 = null; dx = 0; dragging = false;
+                    if (!wasDragging) return;
                     p.style.transition = ''; void p.offsetHeight; p.style.transform = '';
                     if (shouldClose) closeAll(null);
                 };
