@@ -554,10 +554,6 @@
                 <i class="fas fa-robot"></i> AI
             </div>
 
-            <div class="ai-btn" onclick="openFriendsListModal()" title="Friends" style="background: rgba(146, 254, 157, 0.15); border: 1px solid #92fe9d;">
-                <i class="fas fa-users" style="color: #92fe9d;"></i>
-            </div>
-
             <div class="ai-btn" id="btn-friend-requests" onclick="openFriendRequestsModal()" title="Friend Requests" style="background: rgba(0, 201, 255, 0.15); border: 1px solid #00c9ff; position: relative;">
                 <i class="fas fa-bell" style="color: #00c9ff;"></i>
                 <span id="friend-requests-badge" style="display: none; position: absolute; top: -4px; right: -4px; background: #e63946; color: #fff; font-size: 10px; font-weight: bold; border-radius: 50%; width: 16px; height: 16px; align-items: center; justify-content: center;"></span>
@@ -3505,6 +3501,31 @@
             if (!e.target.closest('.hm-panel')) closeAll(null);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(null); });
+
+        // Phones: the panels are bottom sheets. Drag the top of the sheet down to close it.
+        if (window.HAMMA_PHONE) {
+            pairs.forEach(([b, p]) => {
+                let y0 = null, dy = 0;
+                p.addEventListener('touchstart', (e) => {
+                    const y = e.touches[0].clientY;
+                    if (y - p.getBoundingClientRect().top < 56 && p.scrollTop <= 0) { y0 = y; dy = 0; p.style.transition = 'none'; }
+                }, { passive: true });
+                p.addEventListener('touchmove', (e) => {
+                    if (y0 === null) return;
+                    dy = Math.max(0, e.touches[0].clientY - y0);
+                    p.style.transform = 'translateY(' + dy + 'px)';
+                }, { passive: true });
+                const end = () => {
+                    if (y0 === null) return;
+                    const shouldClose = dy > 70;
+                    y0 = null; dy = 0;
+                    p.style.transition = ''; void p.offsetHeight; p.style.transform = '';
+                    if (shouldClose) closeAll(null);
+                };
+                p.addEventListener('touchend', end);
+                p.addEventListener('touchcancel', end);
+            });
+        }
 
         // زر الـstaff يبان كان كان المستخدم أدمن/مودريتور (JS الأصلي يبين الأزرار)
         const staffEls = staffIds.map(id => document.getElementById(id));
