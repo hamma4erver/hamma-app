@@ -4387,24 +4387,40 @@
         anchor.parentNode.insertBefore(bar, anchor);
 
         const KEY = 'hamma_room';
-        let rooms = [], unread = {}, current = 'general', lastUser = null;
-        try { current = localStorage.getItem(KEY) || 'general'; } catch (e) {}
+        // The room tabs (General / Gaming / Hokm) are replaced by a friends bar; everyone stays in the public 'general' chat.
+        let rooms = [], unread = {}, current = 'general', lastUser = null, friends = [];
 
+        // ---- Friends bar: tap a friend to open a private chat ----
         function renderBar() {
             bar.innerHTML = '';
-            rooms.forEach(r => {
+            let guest = false;
+            try { guest = !!isGuest; } catch (e) {}
+            if (guest) { bar.style.display = 'none'; return; }
+            bar.style.display = '';
+            const list = friends.slice().sort((x, y) => (y.online ? 1 : 0) - (x.online ? 1 : 0) || x.username.localeCompare(y.username));
+            list.forEach(f => {
                 const b = document.createElement('button');
-                b.type = 'button'; b.className = 'room-chip' + (r.id === current ? ' active' : '');
-                b.innerHTML = '<span class="room-ico"></span><span class="room-name"></span>';
-                b.querySelector('.room-ico').textContent = r.icon;
-                b.querySelector('.room-name').textContent = r.name;
-                if (unread[r.id] > 0 && r.id !== current) {
-                    const u = document.createElement('b'); u.className = 'room-unread'; u.textContent = unread[r.id] > 9 ? '9+' : unread[r.id];
-                    b.appendChild(u);
-                }
-                b.addEventListener('click', () => { if (r.id !== current) join(r.id); });
+                b.type = 'button'; b.className = 'room-chip friend-chip';
+                b.title = f.online ? 'Online' : 'Offline';
+                b.innerHTML = '<span class="room-ico fr-av"></span><span class="room-name"></span><i class="fr-dot"></i>';
+                b.querySelector('.fr-av').textContent = (f.username || '?').charAt(0).toUpperCase();
+                b.querySelector('.room-name').textContent = f.username;
+                if (f.online) b.classList.add('is-online');
+                b.addEventListener('click', () => { try { openDMScreen(f.username); } catch (e) { console.warn(e); } });
                 bar.appendChild(b);
             });
+            const add = document.createElement('button');
+            add.type = 'button'; add.className = 'room-chip friend-add'; add.title = 'Add friend';
+            add.innerHTML = '<span class="room-ico">+</span><span class="room-name">' + (list.length ? '' : 'Add friends') + '</span>';
+            if (list.length) add.querySelector('.room-name').style.display = 'none';
+            add.addEventListener('click', () => { try { openAddFriendModal(); } catch (e) {} });
+            bar.appendChild(add);
+        }
+        function fetchFriends() {
+            let guest = false;
+            try { guest = !!isGuest; } catch (e) {}
+            if (guest || !window.socket) return;
+            Promise.resolve().then(() => getIdTokenSafe()).then(t => { if (t) window.socket.emit('get-friends', { idToken: t }); }).catch(() => {});
         }
         function join(id) {
             if (!rooms.some(r => r.id === id)) id = 'general';
@@ -4437,7 +4453,10 @@
             const s = window.socket;
             if (s && s.on) {
                 clearInterval(hook);
-                s.on('rooms', (list) => { rooms = list || []; renderBar(); join(current); });
+                s.on('rooms', (list) => { rooms = list || []; renderBar(); join('general'); fetchFriends(); });
+                s.on('friends-list', (list) => { friends = Array.isArray(list) ? list : []; renderBar(); });
+                setInterval(() => { if (!document.hidden) fetchFriends(); }, 45000);
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchFriends(); });
                 s.on('chat-history', (d) => renderHistory(d.room, d.messages || []));
                 s.on('room-ping', ({ room }) => { if (room !== current) { unread[room] = (unread[room] || 0) + 1; renderBar(); } });
                 s.on('chat-message', () => { if (document.hidden) { missed++; document.title = '(' + missed + ') ' + baseTitle; } });
@@ -4445,7 +4464,7 @@
         }, 500);
         // أول ما يتسجّل المستخدم (ويتبدّل الاسم) نعاودو نحمّلو التاريخ باش رسائلو تتعرف
         setInterval(() => {
-            if (window.currentUsername !== lastUser) { const first = lastUser === null; lastUser = window.currentUsername; if (!first && rooms.length) join(current); }
+            if (window.currentUsername !== lastUser) { const first = lastUser === null; lastUser = window.currentUsername; if (!first && rooms.length) join(current); fetchFriends(); }
         }, 1000);
     });
     </script>
