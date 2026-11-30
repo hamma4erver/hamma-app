@@ -3493,6 +3493,8 @@
             e.stopPropagation();
             const willOpen = !p.classList.contains('open');
             closeAll(willOpen ? p : null);
+            // phones: the floating toolbar sits just above the button row
+            if (willOpen && window.HAMMA_PHONE) p.style.bottom = Math.max(8, innerHeight - row.getBoundingClientRect().top + 10) + 'px';
             p.classList.toggle('open', willOpen);
             b.classList.toggle('panel-open', willOpen);
         }));
@@ -3501,33 +3503,6 @@
             if (!e.target.closest('.hm-panel')) closeAll(null);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(null); });
-
-        // Phones: the panels are side drawers. Swipe left on the drawer to close it.
-        if (window.HAMMA_PHONE) {
-            pairs.forEach(([b, p]) => {
-                let x0 = null, y0 = 0, dx = 0, dragging = false;
-                p.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; }, { passive: true });
-                p.addEventListener('touchmove', (e) => {
-                    if (x0 === null) return;
-                    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-                    if (!dragging) {
-                        if (mx < -8 && Math.abs(mx) > Math.abs(my) * 1.5) { dragging = true; p.style.transition = 'none'; } else return;
-                    }
-                    dx = Math.min(0, mx);
-                    p.style.transform = 'translateX(' + dx + 'px)';
-                }, { passive: true });
-                const end = () => {
-                    if (x0 === null) return;
-                    const wasDragging = dragging, shouldClose = dx < -70;
-                    x0 = null; dx = 0; dragging = false;
-                    if (!wasDragging) return;
-                    p.style.transition = ''; void p.offsetHeight; p.style.transform = '';
-                    if (shouldClose) closeAll(null);
-                };
-                p.addEventListener('touchend', end);
-                p.addEventListener('touchcancel', end);
-            });
-        }
 
         // زر الـstaff يبان كان كان المستخدم أدمن/مودريتور (JS الأصلي يبين الأزرار)
         const staffEls = staffIds.map(id => document.getElementById(id));
