@@ -3493,8 +3493,15 @@
             e.stopPropagation();
             const willOpen = !p.classList.contains('open');
             closeAll(willOpen ? p : null);
-            // phones: the floating toolbar sits just above the button row
-            if (willOpen && window.HAMMA_PHONE) p.style.bottom = Math.max(8, innerHeight - row.getBoundingClientRect().top + 10) + 'px';
+            // the floating toolbar sits just above the button row (full width on phones, starts at the row on desktop)
+            if (willOpen) {
+                const rr = row.getBoundingClientRect();
+                p.style.bottom = Math.max(8, innerHeight - rr.top + 10) + 'px';
+                if (!window.HAMMA_PHONE) {
+                    const L = Math.max(8, rr.left);
+                    p.style.left = L + 'px'; p.style.right = 'auto'; p.style.maxWidth = (innerWidth - L - 12) + 'px';
+                }
+            }
             p.classList.toggle('open', willOpen);
             b.classList.toggle('panel-open', willOpen);
         }));
