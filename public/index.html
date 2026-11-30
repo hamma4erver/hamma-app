@@ -4907,5 +4907,54 @@
         }
     });
     </script>
+    <script>
+    // ===== Glass choreography (GSAP): staggered entrances, light sweep, cursor highlight =====
+    (function () {
+        function ready(fn) {
+            if (window.gsap) return fn(window.gsap);
+            let n = 0; const t = setInterval(() => { if (window.gsap) { clearInterval(t); fn(window.gsap); } else if (++n > 60) clearInterval(t); }, 150);
+        }
+        ready(function (g) {
+            // 1) toolbar: tiles rise in one after another (35ms apart) + a light sweep across the glass
+            document.querySelectorAll('.hm-panel').forEach(p => {
+                let was = p.classList.contains('open');
+                new MutationObserver(() => {
+                    const now = p.classList.contains('open');
+                    if (now && !was) {
+                        g.killTweensOf(p); g.killTweensOf(p.children);
+                        const kids = [...p.children].filter(c => getComputedStyle(c).display !== 'none');
+                        g.fromTo(kids, { y: 10, opacity: 0, scale: .9 }, { y: 0, opacity: 1, scale: 1, duration: .4, ease: 'back.out(1.3)', stagger: .035, delay: .04, clearProps: 'transform,opacity' });
+                        g.fromTo(p, { '--sx': '130%' }, { '--sx': '-30%', duration: .9, ease: 'power2.inOut', delay: .08 });
+                    }
+                    was = now;
+                }).observe(p, { attributes: true, attributeFilter: ['class'] });
+            });
+
+            // 2) friends bar: chips drop in with a stagger when the list appears or changes (not on every refresh)
+            const bar = document.getElementById('room-bar');
+            if (bar) {
+                let sig = '';
+                new MutationObserver(() => {
+                    const names = [...bar.querySelectorAll('.room-name')].map(n => n.textContent).join('|');
+                    if (names && names !== sig) {
+                        sig = names;
+                        g.fromTo(bar.querySelectorAll('.room-chip'), { y: -10, opacity: 0, scale: .94 }, { y: 0, opacity: 1, scale: 1, duration: .45, ease: 'power3.out', stagger: .045, clearProps: 'transform,opacity' });
+                    }
+                }).observe(bar, { childList: true });
+            }
+
+            // 3) desktop: the light spot on glass follows the mouse
+            if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                document.addEventListener('pointermove', (e) => {
+                    const t = e.target.closest && e.target.closest('.hm-panel .ai-btn, #room-bar .room-chip');
+                    if (!t) return;
+                    const r = t.getBoundingClientRect();
+                    t.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+                    t.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+                }, { passive: true });
+            }
+        });
+    })();
+    </script>
 </body>
 </html>
