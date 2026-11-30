@@ -1916,10 +1916,10 @@ html.is-phone .chat-title { text-shadow: none; }
 #room-bar .friend-add .room-ico { font-size: 16px; line-height: 1; }
 
 /* =====================================================================
-   PHONE — settings & staff menus as a FLOATING TOOLBAR
+   SETTINGS & STAFF MENUS as a FLOATING GLASS TOOLBAR (phone + desktop)
    (pill-shaped bar that floats just above the button row; scrolls sideways if it is wider than the screen)
    ===================================================================== */
-html.is-phone .hm-panel {
+html .hm-panel {
     position: fixed; top: auto; left: 12px; right: 12px; bottom: 170px; z-index: 900;   /* bottom is set by JS when it opens */
     width: auto; height: auto; max-height: none;
     display: flex; flex-direction: row; align-items: center; gap: 6px;
@@ -1934,26 +1934,78 @@ html.is-phone .hm-panel {
     visibility: hidden; pointer-events: none;
     transition: transform .26s var(--ease-out), opacity .18s ease, visibility 0s linear .26s;
 }
-html.is-phone .hm-panel::-webkit-scrollbar { display: none; }
-html.is-phone .hm-panel.open {
+html .hm-panel::-webkit-scrollbar { display: none; }
+html .hm-panel.open {
     opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s;
 }
-html.is-phone #staff-panel { left: 12px; border-color: rgba(255, 215, 0, .35); }
-html.is-phone .hm-panel::before, html.is-phone .hm-panel::after, html.is-phone .hm-label { display: none; }
+html #staff-panel { left: 12px; border-color: rgba(255, 215, 0, .35); }
+html .hm-panel::before, html .hm-panel::after, html .hm-label { display: none; }
 
 /* background colours: one compact group at the start of the bar */
-html.is-phone .hm-swatches {
+html .hm-swatches {
     display: flex; flex-direction: row; gap: 8px; flex-shrink: 0;
     margin: 0; padding: 0 10px 0 4px; border-bottom: 0; border-right: 1px solid rgba(255, 255, 255, .12);
 }
-html.is-phone .hm-swatches .bg-btn { width: 30px; height: 30px; }
+html .hm-swatches .bg-btn { width: 30px; height: 30px; }
 
 /* actions: icon on top, small caption below */
-html.is-phone .hm-panel .ai-btn {
+html .hm-panel .ai-btn {
     flex-shrink: 0; width: 70px; height: 62px; padding: 6px 4px 5px; margin: 0 !important; box-sizing: border-box;
     border-radius: 16px; gap: 4px; font-size: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
-html.is-phone .hm-panel .ai-btn i { width: auto; font-size: 19px; }
-html.is-phone .hm-panel .ai-btn::after { font-size: 10px; font-weight: 500; line-height: 1.15; text-align: center; white-space: normal; max-width: 100%; }
-html.is-phone #friend-requests-badge { top: 4px !important; right: 8px !important; transform: none !important; }
+html .hm-panel .ai-btn i { width: auto; font-size: 19px; }
+html .hm-panel .ai-btn::after { font-size: 10px; font-weight: 500; line-height: 1.15; text-align: center; white-space: normal; max-width: 100%; }
+html #friend-requests-badge { top: 4px !important; right: 8px !important; transform: none !important; }
+
+/* ===== GLASS look for the phone toolbar (frosted, translucent, bright edge) ===== */
+html .hm-panel {
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, .20), rgba(255, 255, 255, .05) 55%, rgba(255, 255, 255, .12)),
+        rgba(18, 22, 38, .38);
+    -webkit-backdrop-filter: blur(24px) saturate(190%); backdrop-filter: blur(24px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, .22); border-top-color: rgba(255, 255, 255, .45);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .40),
+        inset 0 -1px 0 rgba(255, 255, 255, .08),
+        0 16px 40px rgba(0, 0, 0, .45);
+}
+html #staff-panel { border-color: rgba(255, 215, 0, .40); }
+html .hm-swatches { border-right-color: rgba(255, 255, 255, .22); }
+html .hm-swatches .bg-btn { border: 1px solid rgba(255, 255, 255, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 2px 6px rgba(0, 0, 0, .25); }
+
+html .hm-panel .ai-btn {
+    background-color: rgba(255, 255, 255, .06) !important;
+    background-image: linear-gradient(160deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .04)) !important;
+    border: 1px solid rgba(255, 255, 255, .28) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 12px rgba(0, 0, 0, .22) !important;
+    color: rgba(255, 255, 255, .95);
+}
+html .hm-panel .hm-swatches + .ai-btn { background-color: rgba(139, 92, 246, .34) !important; }   /* AI Assistant only */
+html .hm-panel #btn-friend-requests   { background-color: rgba(0, 201, 255, .28) !important; }
+html .hm-panel #btn-install-app       { background-color: rgba(52, 208, 88, .28) !important; }
+html .hm-panel #btn-admin             { background-color: rgba(255, 215, 0, .28) !important; }
+html .hm-panel #btn-lock-chat         { background-color: rgba(255, 183, 3, .28) !important; }
+html .hm-panel #btn-clear-chat,
+html .hm-panel #btn-logout            { background-color: rgba(255, 69, 58, .34) !important; }
+
+/* desktop: gentle hover on the glass tiles */
+@media (hover: hover) and (pointer: fine) {
+    html .hm-panel .ai-btn:hover { filter: brightness(1.15); }
+}
+
+/* ===== GLASS friends bar ===== */
+#room-bar .room-chip {
+    background:
+        linear-gradient(160deg, rgba(255, 255, 255, .20), rgba(255, 255, 255, .05)),
+        rgba(18, 22, 38, .35) !important;
+    border: 1px solid rgba(255, 255, 255, .22) !important;
+    border-top-color: rgba(255, 255, 255, .42) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 14px rgba(0, 0, 0, .25) !important;
+    color: rgba(255, 255, 255, .95);
+}
+#room-bar .friend-chip.is-online { border-color: rgba(52, 208, 88, .45) !important; }
+@media (hover: hover) and (pointer: fine) {
+    #room-bar .room-chip { -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%); }
+    #room-bar .room-chip:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 18px rgba(0, 242, 254, .20) !important; }
+}
