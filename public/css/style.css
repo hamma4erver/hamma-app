@@ -1923,7 +1923,8 @@ html .hm-panel {
     position: fixed; top: auto; left: 12px; right: 12px; bottom: 170px; z-index: 900;   /* bottom is set by JS when it opens */
     width: auto; height: auto; max-height: none;
     display: flex; flex-direction: row; align-items: center; gap: 6px;
-    overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent;
     padding: 8px 10px; border-radius: 28px;
     border: 1px solid rgba(0, 242, 254, .30);
     background: rgba(14, 18, 34, .94);
@@ -1934,7 +1935,9 @@ html .hm-panel {
     visibility: hidden; pointer-events: none;
     transition: transform .26s var(--ease-out), opacity .18s ease, visibility 0s linear .26s;
 }
-html .hm-panel::-webkit-scrollbar { display: none; }
+html .hm-panel::-webkit-scrollbar { height: 5px; }
+html .hm-panel::-webkit-scrollbar-track { background: transparent; margin: 0 22px; }
+html .hm-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .32); border-radius: 3px; }
 html .hm-panel.open {
     opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s;
 }
