@@ -10,6 +10,15 @@ const webpush = require('web-push');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+// Safety net: a malformed client event must never be able to crash the whole server
+process.on('unhandledRejection', (e) => console.error('unhandledRejection:', e && e.message ? e.message : e));
+process.on('uncaughtException', (e) => console.error('uncaughtException:', e && e.message ? e.message : e));
+const MAX_SOCKETS_PER_IP = 40;
+const socketsPerIp = new Map();
+function clientIpOf(socket) {
+    const xf = String(socket.handshake.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+    return xf[xf.length - 1] || socket.handshake.address || 'unknown';
+}
 
 app.set('trust proxy', 1); // behind Render's proxy: req.ip = real client IP (needed for rate limiting)
 app.disable('x-powered-by');
@@ -261,6 +270,8 @@ app.post('/api/reset-password/request', async (req, res) => {
     }
 });
 
+const resetFails = new Map(); // email -> { n, until, first }
+setInterval(() => { const now = Date.now(); for (const [k, v] of resetFails) { if (v.until < now && now - v.first > 3600000) resetFails.delete(k); } }, 10 * 60 * 1000);
 app.post('/api/reset-password/confirm', async (req, res) => {
     const email = String((req.body && req.body.email) || '').trim().toLowerCase();
     const code = String((req.body && req.body.code) || '').trim();
@@ -274,6 +285,10 @@ app.post('/api/reset-password/confirm', async (req, res) => {
     if (hitLimit(resetConfirmIpLog, req.ip, 600000, 30)) {
         return res.status(429).json({ success: false, message: 'Too many attempts. Please wait a few minutes.' });
     }
+    const fails = resetFails.get(email);
+    if (fails && fails.until > Date.now()) {
+        return res.status(429).json({ success: false, message: 'Too many wrong attempts. Please try again in an hour.' });
+    }
     const entry = resetCodes.get(email);
     if (!entry || Date.now() > entry.expiresAt) {
         resetCodes.delete(email);
@@ -285,8 +300,15 @@ app.post('/api/reset-password/confirm', async (req, res) => {
         return res.status(429).json({ success: false, message: 'Too many wrong attempts. Please request a new code.' });
     }
     if (!safeEqual(entry.code, code)) {
+        // Failures are counted per email and are NOT reset by requesting a new code
+        const f = resetFails.get(email) || { n: 0, until: 0, first: Date.now() };
+        if (Date.now() - f.first > 3600000) { f.n = 0; f.first = Date.now(); }
+        f.n++;
+        if (f.n >= 10) { f.until = Date.now() + 3600000; f.n = 0; f.first = Date.now(); resetCodes.delete(email); }
+        resetFails.set(email, f);
         return res.status(400).json({ success: false, message: 'Incorrect code.' });
     }
+    resetFails.delete(email);
     resetCodes.delete(email);
     try {
         const user = await admin.auth().getUserByEmail(email);
@@ -397,19 +419,47 @@ function isOwnerIdentity(uid, name) {
 // A brand-new account's ID token has no `name` claim until it is refreshed (the display name is
 // set right AFTER sign-up). Without this fallback, new users hit "Could not verify your identity".
 const nameCache = new Map(); // uid -> { name, at }
+const BAD_NAME_CHARS = /[<>"`\\\/\u0000-\u001f]/;
+// A display name is only accepted if it is safe AND really belongs to this uid.
+// (Firebase lets users edit their own displayName, so the token's `name` alone can't be trusted.)
+async function vetDisplayName(uid, rawName) {
+    if (!rawName) return null;
+    const name = String(rawName).trim();
+    if (!name || name.length > 40 || BAD_NAME_CHARS.test(name)) return null;
+    const lower = name.toLowerCase();
+    // Reserved names: only the real owner uids may carry an owner name (needs OWNER_UIDS to be set)
+    if (OWNER_UIDS.length && OWNER_NAMES.includes(lower) && !OWNER_UIDS.includes(uid)) return null;
+    // The access-code name can never be worn by a normal account (unless that account is an owner)
+    if (GUEST_ACCESS_NAME && lower === GUEST_ACCESS_NAME.toLowerCase() && !isOwnerIdentity(uid, name)) return null;
+    // A registered username belongs to the uid that reserved it
+    if (db) {
+        try {
+            const d = await db.collection('usernames').doc(lower).get();
+            if (d.exists && d.data() && d.data().uid && d.data().uid !== uid) return null;
+        } catch (e) { /* if Firestore is unreachable, don't lock everybody out */ }
+    }
+    return name;
+}
 async function resolveDisplayName(decoded) {
-    if (decoded.name) return decoded.name;
-    const hit = nameCache.get(decoded.uid);
+    const claimed = decoded.name || '';
+    const key = decoded.uid + '|' + claimed;
+    const hit = nameCache.get(key);
     if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.name;
-    let name = null;
-    try { name = (await admin.auth().getUser(decoded.uid)).displayName || null; } catch (e) { /* ignore */ }
+    let name = claimed || null;
+    if (!name) {
+        try { name = (await admin.auth().getUser(decoded.uid)).displayName || null; } catch (e) { /* ignore */ }
+    }
     if (!name && db) {
         try {
             const doc = await db.collection('users').doc(decoded.uid).get();
             if (doc.exists) name = doc.data().username || doc.data().displayName || null;
         } catch (e) { /* ignore */ }
     }
-    if (name) nameCache.set(decoded.uid, { name, at: Date.now() });
+    name = await vetDisplayName(decoded.uid, name);
+    if (name) {
+        if (nameCache.size > 5000) nameCache.clear();
+        nameCache.set(key, { name, at: Date.now() });
+    }
     return name;
 }
 
@@ -534,8 +584,22 @@ app.post('/api/save-push-subscription', async (req, res) => {
     const { idToken, subscription } = req.body;
     const me = await verifyUser(idToken);
     if (!me.ok || !subscription || !db) return res.status(401).json({ ok: false });
+    // Only real browser push services are accepted (blocks using this server to call arbitrary URLs)
+    let cleanSub = null;
     try {
-        await db.collection('users').doc(me.uid).set({ pushSubscription: subscription }, { merge: true });
+        const u = new URL(String(subscription.endpoint || ''));
+        const okHost = u.protocol === 'https:' && (
+            u.hostname === 'fcm.googleapis.com' || u.hostname === 'updates.push.services.mozilla.com' ||
+            u.hostname.endsWith('.push.services.mozilla.com') || u.hostname.endsWith('.push.apple.com') ||
+            u.hostname.endsWith('.notify.windows.com'));
+        const k = subscription.keys || {};
+        if (okHost && u.href.length < 800 && typeof k.p256dh === 'string' && typeof k.auth === 'string' && k.p256dh.length < 200 && k.auth.length < 100) {
+            cleanSub = { endpoint: u.href, keys: { p256dh: k.p256dh, auth: k.auth } };
+        }
+    } catch (e) { /* invalid URL */ }
+    if (!cleanSub) return res.status(400).json({ ok: false });
+    try {
+        await db.collection('users').doc(me.uid).set({ pushSubscription: cleanSub }, { merge: true });
         res.json({ ok: true });
     } catch (e) {
         console.error("Saving push subscription failed:", e.message);
@@ -616,6 +680,8 @@ async function nameFromToken(idToken, claimed) {
 const AVATAR_EMOJIS = ["😀", "😎", "🤩", "😇", "🥳", "🤓", "😈", "🤖", "👻", "👽", "🦊", "🐱", "🐶", "🐼", "🦁", "🐸", "🐵", "🦄", "🔥", "⚡", "🌙", "🍀", "🎮", "🚀"];
 const AVATAR_COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#ff453a", "#bf5af2", "#64d2ff", "#ff375f", "#ffd60a"];
 const avatarCache = new Map(); // username -> {e,c} | null
+const avatarIpLog = new Map();
+const avatarBudget = { start: 0, used: 0 };
 const avatarCooldown = new Map();
 function cleanAvatar(a) {
     if (!a || !AVATAR_EMOJIS.includes(a.e) || !AVATAR_COLORS.includes(a.c)) return null;
@@ -1126,15 +1192,35 @@ async function tokenOwnsUsername(idToken, username) {
     if (!idToken || !db || typeof username !== 'string') return false;
     try {
         const d = await admin.auth().verifyIdToken(idToken);
-        if (d.name === username || (await resolveDisplayName(d)) === username) return true;
+        if ((await resolveDisplayName(d)) === username) return true;
         // Token claims can be stale right after a rename — fall back to the stored profile
         const doc = await db.collection('users').doc(d.uid).get();
         const u = doc.exists ? doc.data() : null;
-        return !!u && (u.username === username || u.displayName === username);
+        if (!u || (u.username !== username && u.displayName !== username)) return false;
+        return !!(await vetDisplayName(d.uid, username));
     } catch (e) { return false; }
 }
 
 io.on('connection', (socket) => {
+    // Wrap every handler: errors are caught, and a missing/null first argument becomes {} for handlers
+    // that destructure it (otherwise one bad event from any visitor could crash the server).
+    const rawOn = socket.on.bind(socket);
+    socket.on = (ev, fn) => rawOn(ev, async (...args) => {
+        try {
+            if (ev !== 'disconnect' && (args[0] === null || args[0] === undefined) && /^(async\s*)?\(\s*\{/.test(String(fn))) args[0] = {};
+            await fn(...args);
+        } catch (e) { console.error('handler error [' + ev + ']:', e && e.message); }
+    });
+    // Limit simultaneous connections per IP (connection flooding)
+    const ownIp = clientIpOf(socket);
+    const ipCount = (socketsPerIp.get(ownIp) || 0) + 1;
+    socketsPerIp.set(ownIp, ipCount);
+    socket.data.ip = ownIp;
+    socket.once('disconnect', () => {
+        const c = (socketsPerIp.get(ownIp) || 1) - 1;
+        if (c <= 0) socketsPerIp.delete(ownIp); else socketsPerIp.set(ownIp, c);
+    });
+    if (ipCount > MAX_SOCKETS_PER_IP) { socket.disconnect(true); return; }
     socket.data.deviceIds = deviceIdsFromSocket(socket);
     if (isDeviceBanned(socket.data.deviceIds)) {
         socket.emit('you-are-banned', { reason: 'You are banned from this chat.' });
@@ -1345,8 +1431,21 @@ io.on('connection', (socket) => {
 
     socket.on('get-avatars', async ({ names }) => {
         if (!Array.isArray(names)) return;
+        const now = Date.now();
+        if (now - (socket.data.lastAvatarsAt || 0) < 1500) return;           // 1 call / 1.5s per socket
+        socket.data.lastAvatarsAt = now;
+        if (hitLimit(avatarIpLog, socket.data.ip || 'x', 60000, 20)) return; // 20 calls / min per IP
         const out = {};
-        for (const n of names.slice(0, 60)) { if (typeof n === 'string') out[n] = await avatarFor(n); }
+        for (const n of names.slice(0, 40)) {
+            if (typeof n !== 'string' || n.length > 40) continue;
+            // Global budget of uncached lookups (each one costs Firestore reads)
+            if (!avatarCache.has(n)) {
+                if (now - avatarBudget.start > 60000) { avatarBudget.start = now; avatarBudget.used = 0; }
+                if (avatarBudget.used >= 300) continue;
+                avatarBudget.used++;
+            }
+            out[n] = await avatarFor(n);
+        }
         socket.emit('avatars-bulk', out);
     });
 
@@ -1513,6 +1612,7 @@ io.on('connection', (socket) => {
 
     // Timed mute (minutes: 5 / 15 / 30 / 60) — admins AND moderators are allowed
     socket.on('mute-user', async ({ username, idToken, minutes }) => {
+        if (typeof username !== 'string' || !username || username.length > 40) return;
         const { ok, role, name } = await verifyRole(idToken);
         if (!ok) return socket.emit('system-msg', { text: 'You are not allowed to mute users.', kind: 'error' });
 
@@ -1557,6 +1657,7 @@ io.on('connection', (socket) => {
     // Unmuting a moderator is reserved for the owners (Hamma Admin / Othmani Hiba) —
     // a regular admin can't lift a moderator's mute.
     socket.on('unmute-user', async ({ username, idToken }) => {
+        if (typeof username !== 'string' || !username || username.length > 40) return;
         const { ok, role, uid, name } = await verifyRole(idToken);
         if (!ok) return socket.emit('system-msg', { text: 'You are not allowed to unmute users.', kind: 'error' });
 
@@ -1583,6 +1684,7 @@ io.on('connection', (socket) => {
 
     // Permanent ban (admins only — moderators can only mute/pin)
     socket.on('block-user', async ({ username, idToken }) => {
+        if (typeof username !== 'string' || !username || username.length > 40) return;
         const { ok, role, name } = await verifyRole(idToken);
         if (!ok || role !== 'admin') return socket.emit('system-msg', { text: 'You are not allowed to ban users.', kind: 'error' });
 
@@ -1607,6 +1709,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('unblock-user', async ({ username, idToken }) => {
+        if (typeof username !== 'string' || !username || username.length > 40) return;
         const { ok, role, name } = await verifyRole(idToken);
         if (!ok || role !== 'admin') return socket.emit('system-msg', { text: 'You are not allowed to unban users.', kind: 'error' });
 
