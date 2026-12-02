@@ -907,7 +907,7 @@
         import { 
             getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, 
             signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile,
-            setPersistence, browserLocalPersistence
+            setPersistence, browserLocalPersistence, signInWithCustomToken
         } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
         import { 
             getFirestore, doc, setDoc, getDoc, deleteDoc, collection, updateDoc, onSnapshot, serverTimestamp, deleteField
@@ -982,6 +982,11 @@
 
         let isRegistering = false;
         let freshSignInAttempt = false; // true right when the person clicks Login/Google — skips the 7-day staleness check
+        // Used by the access-code login: the server hands back a Firebase custom token for the real account
+        window.signInWithServerToken = async function (customToken) {
+            freshSignInAttempt = true;
+            await signInWithCustomToken(auth, customToken);
+        };
         window.isUserAdminOrMod = false;
 
         function showAuthError(msg) {
@@ -1657,6 +1662,13 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success) return { ok: false, message: data.message || 'Wrong email or password.' };
+                if (data.customToken && window.signInWithServerToken) {
+                    // Real account: the normal sign-in flow takes over (voice, AI, DMs, friends, admin tools)
+                    try { await window.signInWithServerToken(data.customToken); }
+                    catch (e) { return { ok: false, message: 'Could not sign in. Please try again.' }; }
+                    setTimeout(() => window.playWelcomeEffect(data.welcome), 1500);
+                    return { ok: true };
+                }
                 window.codeSession = { token: data.token, name: data.name, role: data.role };
                 isGuest = true; // no Firebase account: friends & account features stay off
                 window.currentUserRole = data.role;
