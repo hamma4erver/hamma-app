@@ -322,6 +322,29 @@ app.post('/api/reset-password/confirm', async (req, res) => {
     }
 });
 
+// Creates/updates the single real Firebase account behind the access code and reserves its username.
+// Returns true when ready, 'taken' if somebody else already owns the name, false if the feature is off.
+async function ensureGuestAccount() {
+    if (!GUEST_ACCESS_CODE || !GUEST_DISPLAY_NAME || !db) return false;
+    if (GUEST_DISPLAY_NAME.length > 30 || BAD_NAME_CHARS.test(GUEST_DISPLAY_NAME)) return false;
+    const uid = GUEST_ACCOUNT_UID;
+    const lower = GUEST_DISPLAY_NAME.toLowerCase();
+    const owner = await db.collection('usernames').doc(lower).get();
+    if (owner.exists && owner.data() && owner.data().uid && owner.data().uid !== uid) return 'taken';
+    try {
+        await admin.auth().getUser(uid);
+        await admin.auth().updateUser(uid, { displayName: GUEST_DISPLAY_NAME });
+    } catch (e) {
+        if (e.code !== 'auth/user-not-found') throw e;
+        await admin.auth().createUser({ uid, displayName: GUEST_DISPLAY_NAME });
+    }
+    await db.collection('usernames').doc(lower).set({ uid });
+    await db.collection('users').doc(uid).set({ username: GUEST_DISPLAY_NAME, displayName: GUEST_DISPLAY_NAME, role: GUEST_ACCESS_ROLE }, { merge: true });
+    return true;
+}
+// Reserve the name at startup so nobody can register it before the first login
+setTimeout(() => { ensureGuestAccount().then(r => { if (r === 'taken') console.warn('⚠️ GUEST_DISPLAY_NAME is already used by another account'); }).catch(e => console.warn('ensureGuestAccount:', e.message)); }, 5000);
+
 app.post('/api/code-login', async (req, res) => {
     // Every failure looks the same, so nobody can tell whether the feature exists or which part was wrong
     const deny = () => res.status(401).json({ success: false, message: 'Wrong email or password.' });
@@ -335,14 +358,32 @@ app.post('/api/code-login', async (req, res) => {
     const name = String((req.body && req.body.name) || '').trim();
     const code = String((req.body && req.body.code) || '');
     if (name.length > 60 || code.length > 200) return deny();
-    const nameOk = name.toLowerCase() === GUEST_ACCESS_NAME.toLowerCase();
+    const nameLower = name.toLowerCase();
+    const nameOk = nameLower === GUEST_ACCESS_NAME.toLowerCase() || nameLower === GUEST_DISPLAY_NAME.toLowerCase();
     const codeOk = safeEqual(code, GUEST_ACCESS_CODE);
     if (!(nameOk && codeOk)) {
         console.warn(`Access-code login failed from ${req.ip}: ${nameOk ? 'wrong code' : 'name does not match'}`);
         return deny();
     }
-    if (blockedUsers.has(GUEST_ACCESS_NAME)) return deny();
-    // If a real account already owns this name, don't let a code session impersonate it
+    if (blockedUsers.has(GUEST_ACCESS_NAME) || blockedUsers.has(GUEST_DISPLAY_NAME)) return deny();
+
+    // Preferred: a REAL Firebase account sits behind the code (voice, AI, DMs, friends, role all work)
+    try {
+        const ready = await ensureGuestAccount();
+        if (ready === 'taken') {
+            return res.status(409).json({ success: false, message: 'This name belongs to another account.' });
+        }
+        if (ready) {
+            const customToken = await admin.auth().createCustomToken(GUEST_ACCOUNT_UID);
+            console.log(`🔑 Access-code login (real account): ${GUEST_DISPLAY_NAME} (${GUEST_ACCESS_ROLE})`);
+            // Only sent after name + code were both verified, so only she ever receives the surprise
+            return res.json({ success: true, customToken, name: GUEST_DISPLAY_NAME, role: GUEST_ACCESS_ROLE, welcome: { message: WELCOME_MESSAGE } });
+        }
+    } catch (e) {
+        console.error('Access-code real-account login failed, falling back to a basic session:', e.message);
+    }
+
+    // Fallback: basic session without a Firebase account
     if (db) {
         try {
             const taken = await db.collection('usernames').doc(GUEST_ACCESS_NAME.toLowerCase()).get();
@@ -351,13 +392,11 @@ app.post('/api/code-login', async (req, res) => {
             }
         } catch (e) { /* if the check can't run, continue */ }
     }
-    // keep at most 10 live sessions for this name (oldest dropped)
     const live = [...codeSessions.entries()].filter(([, v]) => v.name === GUEST_ACCESS_NAME).sort((a, b) => a[1].expiresAt - b[1].expiresAt);
     while (live.length >= 10) codeSessions.delete(live.shift()[0]);
     const token = 'gc_' + crypto.randomBytes(32).toString('hex');
     codeSessions.set(token, { name: GUEST_ACCESS_NAME, role: GUEST_ACCESS_ROLE, expiresAt: Date.now() + CODE_SESSION_MS });
-    console.log(`🔑 Access-code login: ${GUEST_ACCESS_NAME} (${GUEST_ACCESS_ROLE})`);
-    // The server decides who gets the surprise: it is only sent here, after name + code were both verified
+    console.log(`🔑 Access-code login (basic session): ${GUEST_ACCESS_NAME} (${GUEST_ACCESS_ROLE})`);
     res.json({ success: true, token, name: GUEST_ACCESS_NAME, role: GUEST_ACCESS_ROLE, welcome: { message: WELCOME_MESSAGE } });
 });
 
@@ -430,7 +469,7 @@ async function vetDisplayName(uid, rawName) {
     // Reserved names: only the real owner uids may carry an owner name (needs OWNER_UIDS to be set)
     if (OWNER_UIDS.length && OWNER_NAMES.includes(lower) && !OWNER_UIDS.includes(uid)) return null;
     // The access-code name can never be worn by a normal account (unless that account is an owner)
-    if (GUEST_ACCESS_NAME && lower === GUEST_ACCESS_NAME.toLowerCase() && !isOwnerIdentity(uid, name)) return null;
+    if (GUEST_ACCESS_NAME && lower === GUEST_ACCESS_NAME.toLowerCase() && uid !== GUEST_ACCOUNT_UID && !isOwnerIdentity(uid, name)) return null;
     // A registered username belongs to the uid that reserved it
     if (db) {
         try {
@@ -474,6 +513,10 @@ async function resolveDisplayName(decoded) {
 const GUEST_ACCESS_CODE = process.env.GUEST_ACCESS_CODE || '';
 const GUEST_ACCESS_NAME = (process.env.GUEST_ACCESS_NAME || 'othmani hiba').trim();
 const GUEST_ACCESS_ROLE = process.env.GUEST_ACCESS_ROLE === 'moderator' ? 'moderator' : 'admin';
+// The access code now signs in to ONE real Firebase account (so voice, AI, DMs, friends all work).
+// GUEST_DISPLAY_NAME = the name shown in the chat (she can type either this or GUEST_ACCESS_NAME to log in).
+const GUEST_DISPLAY_NAME = (process.env.GUEST_DISPLAY_NAME || 'Hiba').trim();
+const GUEST_ACCOUNT_UID = 'access-code-account';
 const CODE_SESSION_MS = 12 * 60 * 60 * 1000;
 // Private welcome note shown ONLY to this person after a successful code login.
 // Set WELCOME_MESSAGE in Render (never in the repo) and change it whenever you like — no redeploy of code needed.
