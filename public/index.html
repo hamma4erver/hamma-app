@@ -1371,7 +1371,8 @@
                 // An auto-restored session (browser was closed and reopened) is only
                 // honored if the app was used within the last 7 days — otherwise we
                 // sign out and show the login screen again, like a real site would.
-                const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+                // The access-code account (Hiba) is remembered for 30 days instead of 7
+                const SESSION_MAX_AGE_MS = (user.uid === 'access-code-account' ? 30 : 7) * 24 * 60 * 60 * 1000;
                 if (freshSignInAttempt) {
                     freshSignInAttempt = false;
                 } else {
@@ -1442,6 +1443,9 @@
 
                 if (isOwnerOrAdmin || window.isUserModerator) {
                     window.isUserAdminOrMod = true;
+                }
+                // The dashboard is for admins (owners included) only — moderators don't get it
+                if (isOwnerOrAdmin) {
                     document.getElementById('btn-admin').style.display = 'flex';
                 }
                 // Only admins (owners included) can wipe or lock the whole chat —
@@ -1469,6 +1473,7 @@
         window.addEventListener('beforeunload', () => { markUserOffline(); });
 
         document.getElementById('btn-admin').addEventListener('click', () => {
+            if (!window.isUserAdmin) return; // moderators have no dashboard
             document.getElementById('admin-modal').style.display = 'flex';
             loadAdminData();
         });
