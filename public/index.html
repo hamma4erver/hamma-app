@@ -401,9 +401,11 @@
                 targetX = (clientX / window.innerWidth - 0.5) * 2;   // -1 .. 1
                 targetY = (clientY / window.innerHeight - 0.5) * 2;  // -1 .. 1
             }
-            window.addEventListener('mousemove', (e) => setTarget(e.clientX, e.clientY));
+            let running = false;
+            function kick() { if (!running) { running = true; requestAnimationFrame(tick); } }
+            window.addEventListener('mousemove', (e) => { setTarget(e.clientX, e.clientY); kick(); });
             window.addEventListener('touchmove', (e) => {
-                if (e.touches[0]) setTarget(e.touches[0].clientX, e.touches[0].clientY);
+                if (e.touches[0]) { setTarget(e.touches[0].clientX, e.touches[0].clientY); kick(); }
             }, { passive: true });
 
             function tick() {
@@ -415,9 +417,11 @@
                     const d = depths[i] || 15;
                     blob.style.transform = `translate(${curX * d}px, ${curY * d}px)`;
                 });
-                requestAnimationFrame(tick);
+                // keep looping only while the blobs are still easing toward the pointer; then sleep until the next move
+                if (Math.abs(targetX - curX) > 0.001 || Math.abs(targetY - curY) > 0.001) requestAnimationFrame(tick);
+                else running = false;
             }
-            tick();
+            if (!window.HAMMA_PHONE) kick(); // phones hide these blobs, so no loop at all there
         })();
 
         // ===== Smooth open/close animation for every .modal-overlay =====
@@ -5100,78 +5104,6 @@
         } catch (e) { console.warn('Back-button handling unavailable:', e); }
     })();
     </script>
-<script>
-/* ===== Back button / swipe-back: close the open screen or window and stay in the chat ===== */
-(function () {
-    const byId = (id) => document.getElementById(id);
-    const shown = (id) => { const el = byId(id); return !!el && getComputedStyle(el).display !== 'none'; };
-    const call = (name) => () => { if (typeof window[name] === 'function') { window[name](); return true; } return false; };
-    // Closes a modal with its own button (so its cleanup still runs); hides it only as a last resort
-    const clickClose = (id) => () => {
-        const el = byId(id); if (!el) return;
-        const b = el.querySelector('[id$="-close"], .modal-btn.cancel, .close-panel, button[onclick*="display"]');
-        if (b) b.click(); else { el.style.display = 'none'; el.classList.remove('modal-visible'); }
-    };
-    const viaFn = (id, fn) => () => { if (!call(fn)()) clickClose(id)(); };
-    const VIEWS = [
-        { id: 'ai-screen', open: () => shown('ai-screen'), close: viaFn('ai-screen', 'backToChat') },
-        { id: 'dm-screen', open: () => shown('dm-screen'), close: viaFn('dm-screen', 'closeDMScreen') },
-        { id: 'profilePanel', open: () => { const e = byId('profilePanel'); return !!e && e.classList.contains('open'); }, close: () => { const b = byId('closeProfilePanel'); if (b) b.click(); } },
-        { id: 'add-friend-modal', open: () => shown('add-friend-modal'), close: viaFn('add-friend-modal', 'closeAddFriendModal') },
-        { id: 'friends-list-modal', open: () => shown('friends-list-modal'), close: viaFn('friends-list-modal', 'closeFriendsListModal') },
-        { id: 'friend-requests-modal', open: () => shown('friend-requests-modal'), close: viaFn('friend-requests-modal', 'closeFriendRequestsModal') },
-        { id: 'ai-notice-modal', open: () => shown('ai-notice-modal'), close: viaFn('ai-notice-modal', 'closeNoticeModal') },
-        { id: 'msg-options-modal', open: () => shown('msg-options-modal'), close: viaFn('msg-options-modal', 'closeMsgModal') },
-        { id: 'edit-message-modal', open: () => shown('edit-message-modal'), close: viaFn('edit-message-modal', 'closeEditMessageModal') },
-        { id: 'dm-message-actions-modal', open: () => shown('dm-message-actions-modal'), close: viaFn('dm-message-actions-modal', 'closeDMMessageActions') },
-        { id: 'admin-modal', open: () => shown('admin-modal'), close: viaFn('admin-modal', 'closeAdminModal') },
-        { id: 'legal-modal', open: () => shown('legal-modal'), close: clickClose('legal-modal') },
-        { id: 'report-modal', open: () => shown('report-modal'), close: clickClose('report-modal') },
-        { id: 'reports-modal', open: () => shown('reports-modal'), close: clickClose('reports-modal') },
-        { id: 'profile-card-modal', open: () => shown('profile-card-modal'), close: clickClose('profile-card-modal') },
-        { id: 'online-modal', open: () => shown('online-modal'), close: clickClose('online-modal') },
-        { id: 'avatar-modal', open: () => shown('avatar-modal'), close: clickClose('avatar-modal') },
-        { id: 'stats-modal', open: () => shown('stats-modal'), close: clickClose('stats-modal') }
-    ];
-    const IDS = new Set(VIEWS.map(v => v.id));
-    const stack = [];   // ids of the open screens/windows, in the order they were opened
-    let pushed = 0;     // history entries we added
-    let ignore = 0;     // popstate events caused by our own history.go()
-
-    function reconcile() {
-        if (ignore > 0) { setTimeout(reconcile, 80); return; }
-        VIEWS.forEach(v => {
-            const open = v.open(), i = stack.indexOf(v.id);
-            if (open && i < 0) stack.push(v.id);
-            else if (!open && i >= 0) stack.splice(i, 1);
-        });
-        while (pushed < stack.length) { history.pushState({ hmNav: ++pushed }, ''); }
-        if (pushed > stack.length) { const n = pushed - stack.length; pushed = stack.length; ignore++; history.go(-n); }
-    }
-    let timer = 0;
-    const schedule = () => { clearTimeout(timer); timer = setTimeout(reconcile, 50); };
-
-    new MutationObserver((muts) => {
-        for (const m of muts) {
-            if (m.type === 'childList' || IDS.has(m.target.id)) { schedule(); return; }
-        }
-    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
-
-    window.addEventListener('popstate', (e) => {
-        if (ignore > 0) { ignore--; return; }
-        const target = (e.state && e.state.hmNav) || 0;
-        if (target > stack.length) { ignore++; history.go(-(target - stack.length)); pushed = stack.length; return; } // forward button: nothing to reopen
-        pushed = target;
-        while (stack.length > target) {
-            const id = stack.pop(), v = VIEWS.find(x => x.id === id);
-            try { if (v) v.close(); } catch (err) { /* keep going */ }
-        }
-    });
-
-    // After a reload the browser keeps our old entries: rewind to the base one so Back isn't stuck
-    if (history.state && history.state.hmNav > 0) { ignore++; history.go(-history.state.hmNav); }
-})();
-</script>
 <script>
 /* ===== Background / resume: re-sync messages when the app comes back, and return to the last screen ===== */
 (function () {
