@@ -4440,7 +4440,7 @@
 
         const KEY = 'hamma_room';
         // The room tabs (General / Gaming / Hokm) are replaced by a friends bar; everyone stays in the public 'general' chat.
-        let rooms = [], unread = {}, current = 'general', lastUser = null, friends = [];
+        let rooms = [], unread = {}, current = 'general', lastUser = null, friends = [], chatLoadedOnce = false;
 
         // ---- Friends bar: tap a friend to open a private chat ----
         function renderBar() {
@@ -4474,11 +4474,11 @@
             if (guest || !window.socket) return;
             Promise.resolve().then(() => getIdTokenSafe()).then(t => { if (t) window.socket.emit('get-friends', { idToken: t }); }).catch(() => {});
         }
-        function join(id) {
+        function join(id, soft) {
             if (!rooms.some(r => r.id === id)) id = 'general';
             current = id; unread[id] = 0;
             try { localStorage.setItem(KEY, id); } catch (e) {}
-            chat.innerHTML = ''; // نفرّغو الشات، والتاريخ يرجع من السيرفر
+            if (!soft) chat.innerHTML = ''; // نفرّغو الشات، والتاريخ يرجع من السيرفر (soft = reconnect: نخلّيو الموجود ونزيدو الناقص برك)
             if (window.socket) window.socket.emit('join-room', { room: id });
             renderBar();
         }
@@ -4486,9 +4486,11 @@
         function renderHistory(room, messages) {
             if (room !== current || !messages.length) return;
             const frag = document.createDocumentFragment();
-            const div = document.createElement('div');
-            div.className = 'hist-divider'; div.textContent = 'Last hour';
-            chat.appendChild(div);
+            if (!chat.children.length) {
+                const div = document.createElement('div');
+                div.className = 'hist-divider'; div.textContent = 'Last hour';
+                chat.appendChild(div);
+            }
             messages.forEach(m => {
                 if (!m || document.querySelector('#chat-box [data-id="' + CSS.escape(String(m.id)) + '"]')) return;
                 if (m.avatar && m.user) window.avatars = Object.assign(window.avatars || {}, { [m.user]: m.avatar });
@@ -4505,7 +4507,7 @@
             const s = window.socket;
             if (s && s.on) {
                 clearInterval(hook);
-                s.on('rooms', (list) => { rooms = list || []; renderBar(); join('general'); fetchFriends(); });
+                s.on('rooms', (list) => { rooms = list || []; renderBar(); const again = chatLoadedOnce; chatLoadedOnce = true; join('general', again); fetchFriends(); });
                 s.on('friends-list', (list) => { friends = Array.isArray(list) ? list : []; renderBar(); });
                 setInterval(() => { if (!document.hidden) fetchFriends(); }, 45000);
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchFriends(); });
@@ -5098,5 +5100,146 @@
         } catch (e) { console.warn('Back-button handling unavailable:', e); }
     })();
     </script>
+<script>
+/* ===== Back button / swipe-back: close the open screen or window and stay in the chat ===== */
+(function () {
+    const byId = (id) => document.getElementById(id);
+    const shown = (id) => { const el = byId(id); return !!el && getComputedStyle(el).display !== 'none'; };
+    const call = (name) => () => { if (typeof window[name] === 'function') { window[name](); return true; } return false; };
+    // Closes a modal with its own button (so its cleanup still runs); hides it only as a last resort
+    const clickClose = (id) => () => {
+        const el = byId(id); if (!el) return;
+        const b = el.querySelector('[id$="-close"], .modal-btn.cancel, .close-panel, button[onclick*="display"]');
+        if (b) b.click(); else { el.style.display = 'none'; el.classList.remove('modal-visible'); }
+    };
+    const viaFn = (id, fn) => () => { if (!call(fn)()) clickClose(id)(); };
+    const VIEWS = [
+        { id: 'ai-screen', open: () => shown('ai-screen'), close: viaFn('ai-screen', 'backToChat') },
+        { id: 'dm-screen', open: () => shown('dm-screen'), close: viaFn('dm-screen', 'closeDMScreen') },
+        { id: 'profilePanel', open: () => { const e = byId('profilePanel'); return !!e && e.classList.contains('open'); }, close: () => { const b = byId('closeProfilePanel'); if (b) b.click(); } },
+        { id: 'add-friend-modal', open: () => shown('add-friend-modal'), close: viaFn('add-friend-modal', 'closeAddFriendModal') },
+        { id: 'friends-list-modal', open: () => shown('friends-list-modal'), close: viaFn('friends-list-modal', 'closeFriendsListModal') },
+        { id: 'friend-requests-modal', open: () => shown('friend-requests-modal'), close: viaFn('friend-requests-modal', 'closeFriendRequestsModal') },
+        { id: 'ai-notice-modal', open: () => shown('ai-notice-modal'), close: viaFn('ai-notice-modal', 'closeNoticeModal') },
+        { id: 'msg-options-modal', open: () => shown('msg-options-modal'), close: viaFn('msg-options-modal', 'closeMsgModal') },
+        { id: 'edit-message-modal', open: () => shown('edit-message-modal'), close: viaFn('edit-message-modal', 'closeEditMessageModal') },
+        { id: 'dm-message-actions-modal', open: () => shown('dm-message-actions-modal'), close: viaFn('dm-message-actions-modal', 'closeDMMessageActions') },
+        { id: 'admin-modal', open: () => shown('admin-modal'), close: viaFn('admin-modal', 'closeAdminModal') },
+        { id: 'legal-modal', open: () => shown('legal-modal'), close: clickClose('legal-modal') },
+        { id: 'report-modal', open: () => shown('report-modal'), close: clickClose('report-modal') },
+        { id: 'reports-modal', open: () => shown('reports-modal'), close: clickClose('reports-modal') },
+        { id: 'profile-card-modal', open: () => shown('profile-card-modal'), close: clickClose('profile-card-modal') },
+        { id: 'online-modal', open: () => shown('online-modal'), close: clickClose('online-modal') },
+        { id: 'avatar-modal', open: () => shown('avatar-modal'), close: clickClose('avatar-modal') },
+        { id: 'stats-modal', open: () => shown('stats-modal'), close: clickClose('stats-modal') }
+    ];
+    const IDS = new Set(VIEWS.map(v => v.id));
+    const stack = [];   // ids of the open screens/windows, in the order they were opened
+    let pushed = 0;     // history entries we added
+    let ignore = 0;     // popstate events caused by our own history.go()
+
+    function reconcile() {
+        if (ignore > 0) { setTimeout(reconcile, 80); return; }
+        VIEWS.forEach(v => {
+            const open = v.open(), i = stack.indexOf(v.id);
+            if (open && i < 0) stack.push(v.id);
+            else if (!open && i >= 0) stack.splice(i, 1);
+        });
+        while (pushed < stack.length) { history.pushState({ hmNav: ++pushed }, ''); }
+        if (pushed > stack.length) { const n = pushed - stack.length; pushed = stack.length; ignore++; history.go(-n); }
+    }
+    let timer = 0;
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(reconcile, 50); };
+
+    new MutationObserver((muts) => {
+        for (const m of muts) {
+            if (m.type === 'childList' || IDS.has(m.target.id)) { schedule(); return; }
+        }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+
+    window.addEventListener('popstate', (e) => {
+        if (ignore > 0) { ignore--; return; }
+        const target = (e.state && e.state.hmNav) || 0;
+        if (target > stack.length) { ignore++; history.go(-(target - stack.length)); pushed = stack.length; return; } // forward button: nothing to reopen
+        pushed = target;
+        while (stack.length > target) {
+            const id = stack.pop(), v = VIEWS.find(x => x.id === id);
+            try { if (v) v.close(); } catch (err) { /* keep going */ }
+        }
+    });
+
+    // After a reload the browser keeps our old entries: rewind to the base one so Back isn't stuck
+    if (history.state && history.state.hmNav > 0) { ignore++; history.go(-history.state.hmNav); }
+})();
+</script>
+<script>
+/* ===== Background / resume: re-sync messages when the app comes back, and return to the last screen ===== */
+(function () {
+    const KEY = 'hamma_last_view';          // sessionStorage: survives the browser discarding a backgrounded tab, but not closing the app
+    const shown = (id) => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
+    let hiddenAt = 0, lastForce = 0;
+
+    // Remember where the person is whenever the app leaves the screen
+    function snapshot() {
+        let v = null;
+        if (shown('dm-screen') && window.currentDMPartner) v = { view: 'dm', with: window.currentDMPartner };
+        else if (shown('ai-screen')) v = { view: 'ai' };
+        try {
+            if (v) { v.t = Date.now(); v.u = window.currentUsername; sessionStorage.setItem(KEY, JSON.stringify(v)); }
+            else sessionStorage.removeItem(KEY);
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    // Coming back: make sure the connection is alive, then the server re-sends what was missed
+    function onResume(force) {
+        const s = window.socket;
+        if (!s) return;
+        if (!s.connected) { s.connect(); return; }
+        const away = hiddenAt ? Date.now() - hiddenAt : 0;
+        if ((force || away > 10000) && Date.now() - lastForce > 3000) {
+            lastForce = Date.now();
+            s.disconnect(); s.connect();     // a socket that slept in the background can be half-dead: start a fresh one
+        }
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { hiddenAt = Date.now(); snapshot(); }
+        else onResume(false);
+    });
+    window.addEventListener('pagehide', snapshot);
+    window.addEventListener('pageshow', (e) => { if (e.persisted) onResume(true); });
+    window.addEventListener('online', () => onResume(false));
+
+    // After every RE-connect, refresh the private chat that is on screen (the public chat refreshes itself)
+    const s0 = window.socket;
+    if (s0 && s0.on) {
+        let seen = false;
+        s0.on('connect', () => {
+            if (!seen) { seen = true; return; }
+            setTimeout(() => {
+                const peer = window.currentDMPartner;
+                if (!peer || !shown('dm-screen')) return;
+                window.dmOldestLoadedTimestamp = null;
+                try { if (typeof loadDMHistory === 'function') loadDMHistory(peer); } catch (e) {}
+                s0.emit('dm-view-open', { withUsername: peer });
+                s0.emit('dm-visibility', { focused: !document.hidden });
+            }, 1500);
+        });
+    }
+
+    // Fresh load (the page was discarded in the background): go back to the last screen. A closed app starts normally.
+    function restore() {
+        let v = null;
+        try { v = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) {}
+        if (!v || Date.now() - v.t > 6 * 3600 * 1000) return true;
+        if (!window.currentUsername || !shown('chat-screen')) return false;   // not signed in yet: keep waiting
+        if (v.u && v.u !== window.currentUsername) { try { sessionStorage.removeItem(KEY); } catch (e) {} return true; }
+        if (v.view === 'dm' && v.with && typeof openDMScreen === 'function') openDMScreen(v.with);
+        else if (v.view === 'ai' && typeof openAIScreen === 'function') openAIScreen();
+        return true;
+    }
+    let tries = 0;
+    const iv = setInterval(() => { if (restore() || ++tries > 60) clearInterval(iv); }, 500);
+})();
+</script>
 </body>
 </html>
