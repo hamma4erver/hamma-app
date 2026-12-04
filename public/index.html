@@ -5003,5 +5003,100 @@
         });
     })();
     </script>
+    <script>
+    /* ===== Phone Back button / iOS swipe-back =====
+       Opening the AI chat, a DM, the friends list, a pop-up... adds ONE history entry; pressing Back (or swiping
+       back on iPhone) closes what is on screen and returns to "Just Chatting" instead of leaving the site. */
+    (function () {
+        try {
+            function createBackManager(env) {
+                // env.history: { pushState, back, replaceState }   env.overlays(): [{ name, isOpen(), close() }] — top-most first
+                let entryPushed = false;   // is there ONE extra history entry that stands for "an overlay is open"?
+                let ignorePops = 0;        // popstate events caused by our own history.back()
+                function openOnes() {
+                    return env.overlays().filter(o => { try { return !!o.isOpen(); } catch (e) { return false; } });
+                }
+                // Keep history in step with what is on screen: overlay open -> one extra entry; none open -> remove it
+                function sync() {
+                    const any = openOnes().length > 0;
+                    if (any && !entryPushed) {
+                        entryPushed = true;
+                        env.history.pushState({ hmOverlay: true }, '');
+                    } else if (!any && entryPushed) {
+                        entryPushed = false;
+                        ignorePops++;
+                        env.history.back();
+                    }
+                }
+                // Phone Back button / iOS swipe-back
+                function onPop() {
+                    if (ignorePops > 0) { ignorePops--; return; }
+                    if (!entryPushed) return;      // nothing of ours is open: let the browser do its normal thing
+                    entryPushed = false;           // the browser just used up our entry
+                    const top = openOnes()[0];
+                    if (top) { try { top.close(); } catch (e) { /* ignore */ } }
+                    sync();                        // something still open (or couldn't close)? put a fresh entry back
+                }
+                return { sync, onPop };
+            }
+
+            const shown = (el) => !!el && getComputedStyle(el).display !== 'none';
+            const call = (name, fallback) => {
+                if (typeof window[name] === 'function') return window[name]();
+                if (fallback) fallback();
+            };
+            const hide = (el) => { el.style.display = 'none'; el.classList.remove('open'); };
+            // Use each pop-up's own close function when it has one (they also clean up), otherwise just hide it
+            const MODAL_CLOSERS = {
+                'admin-modal': 'closeAdminModal',
+                'add-friend-modal': 'closeAddFriendModal',
+                'friends-list-modal': 'closeFriendsListModal',
+                'friend-requests-modal': 'closeFriendRequestsModal',
+                'msg-options-modal': 'closeMsgModal',
+                'edit-message-modal': 'closeEditMessageModal',
+                'dm-message-actions-modal': 'closeDMMessageActions',
+                'ai-notice-modal': 'closeNoticeModal'
+            };
+            function overlays() {
+                const list = [];
+                // Pop-ups sit above the screens; later in the page = drawn on top
+                Array.from(document.querySelectorAll('.modal-overlay')).reverse().forEach((el) => {
+                    list.push({
+                        name: el.id || 'modal',
+                        isOpen: () => shown(el),
+                        close: () => call(MODAL_CLOSERS[el.id], () => hide(el))
+                    });
+                });
+                const panel = document.getElementById('profilePanel');
+                if (panel) list.push({ name: 'settings', isOpen: () => panel.classList.contains('open'), close: () => panel.classList.remove('open') });
+                const dm = document.getElementById('dm-screen');
+                if (dm) list.push({ name: 'dm', isOpen: () => shown(dm), close: () => call('closeDMScreen', () => hide(dm)) });
+                const ai = document.getElementById('ai-screen');
+                if (ai) list.push({ name: 'ai', isOpen: () => shown(ai), close: () => call('backToChat', () => hide(ai)) });
+                return list;
+            }
+
+            const mgr = createBackManager({ history: window.history, overlays });
+            const watched = new WeakSet();
+            const observer = new MutationObserver(() => mgr.sync());
+            function attach() {
+                const els = Array.from(document.querySelectorAll('.modal-overlay'));
+                ['ai-screen', 'dm-screen', 'profilePanel'].forEach((id) => { const el = document.getElementById(id); if (el) els.push(el); });
+                els.forEach((el) => {
+                    if (watched.has(el)) return;
+                    watched.add(el);
+                    observer.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+                });
+            }
+
+            // A page reload can leave our marker on the current entry: clear it so it isn't mistaken for an open screen
+            try { if (history.state && history.state.hmOverlay) history.replaceState(null, ''); } catch (e) { /* ignore */ }
+
+            window.addEventListener('popstate', () => mgr.onPop());
+            attach();
+            setInterval(() => { attach(); mgr.sync(); }, 1500); // picks up pop-ups created later + safety net
+        } catch (e) { console.warn('Back-button handling unavailable:', e); }
+    })();
+    </script>
 </body>
 </html>
