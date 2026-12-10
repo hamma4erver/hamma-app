@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Hamma Chat</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="icon" type="image/png" href="favicon.png">
 
     <!-- PWA: makes the app installable on phones (Android "Install app" / iOS "Add to Home Screen") -->
@@ -26,19 +26,51 @@
          is what pushes the message input bar off the bottom of the screen. This computes
          the ACTUAL visible height in JS and exposes it as --real-vh for CSS to fall back on. -->
     <script>
-        function hammaSetRealVh() {
-            // visualViewport reflects the keyboard-adjusted height accurately on
-            // modern mobile browsers; window.innerHeight is the fallback for the rest.
-            const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-            document.documentElement.style.setProperty('--real-vh', (h * 0.01) + 'px');
+        /* Keeps the app exactly as tall as the VISIBLE area, with or without the on-screen keyboard.
+           - Not typing: use window.innerHeight (immune to the iOS 26 bug where visualViewport stays
+             a few pixels short, or offset, after the keyboard closes).
+           - Typing: use visualViewport height AND offsetTop (iOS pans the page up when the keyboard
+             opens; pinning the fixed body to the visible area keeps the header and input in view).
+           Writes are rounded, deduplicated and batched once per frame; the pan offset goes on <body>
+           only (not on <html>), so scrolling never forces a style recalculation of the whole page. */
+        let hammaLastH = -1, hammaLastT = -1, hammaQueued = false;
+        function hammaTyping() {
+            const e = document.activeElement;
+            return !!e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.isContentEditable);
         }
-        hammaSetRealVh();
+        function hammaApplyViewport() {
+            hammaQueued = false;
+            const vv = window.visualViewport, typing = hammaTyping();
+            const h = Math.round(vv && typing ? vv.height : window.innerHeight);
+            const t = Math.round(vv && typing ? vv.offsetTop : 0);
+            if (h !== hammaLastH) {
+                hammaLastH = h;
+                document.documentElement.style.setProperty('--real-vh', (h * 0.01) + 'px');
+            }
+            if (t !== hammaLastT && document.body) {
+                hammaLastT = t;
+                document.body.style.top = t ? t + 'px' : '';
+            }
+        }
+        function hammaSetRealVh() {
+            if (hammaQueued) return;
+            hammaQueued = true;
+            requestAnimationFrame(hammaApplyViewport);
+        }
+        hammaApplyViewport();
         window.addEventListener('resize', hammaSetRealVh);
         window.addEventListener('orientationchange', () => setTimeout(hammaSetRealVh, 100));
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', hammaSetRealVh);
             window.visualViewport.addEventListener('scroll', hammaSetRealVh);
         }
+        window.addEventListener('focusin', hammaSetRealVh);
+        window.addEventListener('focusout', () => {
+            hammaSetRealVh();
+            // keyboard closing: after it is gone, reset any leftover page pan (iOS leaves it offset) and re-measure
+            setTimeout(() => { if (!hammaTyping()) { window.scrollTo(0, 0); hammaSetRealVh(); } }, 120);
+            setTimeout(hammaSetRealVh, 450);
+        });
     </script>
     <style>
         .role-badge {
