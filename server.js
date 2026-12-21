@@ -98,6 +98,26 @@ app.use(['/__/auth', '/__/firebase'], async (req, res) => {
 });
 
 app.use(express.json({ limit: '100kb' }));
+// The home page is served by a tiny route so the link-preview tags (og:image etc.) get the real,
+// absolute site address. Set PUBLIC_URL in Render (e.g. https://your-site.onrender.com) to force it;
+// otherwise it is taken from the request.
+const fsSync = require('fs');
+const INDEX_FILE = path.join(__dirname, 'public', 'index.html');
+let indexTemplate = null;
+function publicOrigin(req) {
+    if (process.env.PUBLIC_URL) return String(process.env.PUBLIC_URL).trim().replace(/\/+$/, '');
+    const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return ''; // anything odd: fall back to relative URLs
+    return `${req.protocol}://${host}`;
+}
+app.get(['/', '/index.html'], (req, res, next) => {
+    try {
+        if (!indexTemplate) indexTemplate = fsSync.readFileSync(INDEX_FILE, 'utf8');
+    } catch (e) { return next(); }
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'no-cache');
+    res.send(indexTemplate.split('__ORIGIN__').join(publicOrigin(req)));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const apiKey = process.env.GROQ_API_KEY;
