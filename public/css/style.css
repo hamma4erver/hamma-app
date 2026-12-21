@@ -2071,3 +2071,103 @@ html { overflow-x: clip; }
 .msg.my-msg a.msg-link { color: inherit; }
 .msg a.msg-link:hover { text-decoration-thickness: 2px; }
 html[data-theme="light"] .msg.other-msg a.msg-link { color: #0a64d6; }
+
+
+/* =====================================================================
+   HAMMA AUTH BUTTON POLISH — unified cyan/blue visual identity
+   ===================================================================== */
+.login-container #btn-login,
+.login-container #btn-register {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    border-radius: 13px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    transition: transform .22s ease, box-shadow .22s ease,
+                background .22s ease, border-color .22s ease, color .22s ease;
+}
+
+/* Primary action: bright gradient */
+.login-container #btn-login {
+    color: #03131e;
+    background: linear-gradient(110deg, #00e5ff 0%, #36a7ff 100%);
+    border: 1px solid rgba(105, 232, 255, .75);
+    box-shadow: 0 5px 20px rgba(0, 201, 255, .28),
+                inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+/* Secondary action: outlined glass button, same color family */
+.login-container #btn-register {
+    color: #8deaff;
+    background: linear-gradient(115deg, rgba(0, 201, 255, .10), rgba(79, 172, 254, .07));
+    border: 1px solid rgba(0, 201, 255, .58);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06),
+                0 3px 14px rgba(0, 201, 255, .07);
+}
+
+.login-container #btn-login i,
+.login-container #btn-register i {
+    font-size: 14px;
+    transition: transform .22s ease;
+}
+
+@media (hover: hover) {
+    .login-container #btn-login:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 201, 255, .40),
+                    inset 0 1px 0 rgba(255, 255, 255, .4);
+    }
+    .login-container #btn-register:hover {
+        color: #03131e;
+        background: linear-gradient(110deg, #00dfff 0%, #55b7ff 100%);
+        border-color: rgba(120, 235, 255, .95);
+        transform: translateY(-2px);
+        box-shadow: 0 7px 22px rgba(0, 201, 255, .28);
+    }
+    .login-container #btn-login:hover i,
+    .login-container #btn-register:hover i { transform: translateX(2px); }
+}
+
+.login-container #btn-login:active,
+.login-container #btn-register:active {
+    transform: translateY(0) scale(.985);
+}
+
+.login-container #btn-login:focus-visible,
+.login-container #btn-register:focus-visible {
+    outline: 2px solid #a8f2ff;
+    outline-offset: 3px;
+}
+
+/* Keep the same palette when the optional light theme is active */
+html[data-theme="light"] .login-container #btn-login {
+    color: #fff;
+    background: linear-gradient(110deg, #087ee8 0%, #39b9ef 100%);
+    border-color: rgba(30, 130, 225, .55);
+    box-shadow: 0 5px 17px rgba(10, 132, 255, .22);
+}
+html[data-theme="light"] .login-container #btn-register {
+    color: #126db5;
+    background: linear-gradient(115deg, rgba(10, 132, 255, .07), rgba(90, 200, 250, .10));
+    border-color: rgba(10, 132, 255, .48);
+    box-shadow: 0 3px 12px rgba(10, 132, 255, .08);
+}
+@media (hover: hover) {
+    html[data-theme="light"] .login-container #btn-register:hover {
+        color: #fff;
+        background: linear-gradient(110deg, #087ee8 0%, #39b9ef 100%);
+        border-color: rgba(30, 130, 225, .65);
+        box-shadow: 0 7px 20px rgba(10, 132, 255, .25);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-container #btn-login,
+    .login-container #btn-register,
+    .login-container #btn-login i,
+    .login-container #btn-register i { transition: none; }
+}
