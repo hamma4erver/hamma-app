@@ -3,7 +3,27 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Hamma Chat</title>
+    <title>Hamma Chat — real-time chat with friends</title>
+    <meta name="description" content="Hamma Chat is a real-time chat app: a public room, private messages, voice notes and an AI assistant. Free, works on your phone.">
+    <link rel="canonical" href="__ORIGIN__/">
+
+    <!-- Link previews (WhatsApp, Messenger, Telegram, Slack, Google...). __ORIGIN__ is filled in by server.js with the real site address. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Hamma Chat">
+    <meta property="og:title" content="Hamma Chat — real-time chat with friends">
+    <meta property="og:description" content="A public room, private messages, voice notes and an AI assistant. Free, works on your phone.">
+    <meta property="og:url" content="__ORIGIN__/">
+    <meta property="og:image" content="__ORIGIN__/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Hamma Chat: real-time chat with friends. Public chat, private messages, voice notes, AI assistant.">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Hamma Chat — real-time chat with friends">
+    <meta name="twitter:description" content="A public room, private messages, voice notes and an AI assistant. Free, works on your phone.">
+    <meta name="twitter:image" content="__ORIGIN__/og-image.jpg">
+    <meta name="twitter:image:alt" content="Hamma Chat: real-time chat with friends.">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="icon" type="image/png" href="favicon.png">
 
@@ -2198,7 +2218,7 @@
             } else if (mediaType === 'audio' && mediaUrl) {
                 bodyHtml = `<div class="msg-content voice-msg"><i class="fas fa-microphone"></i><audio src="${safeMediaSrc(mediaUrl)}" controls onclick="event.stopPropagation()"></audio></div>`;
             } else {
-                bodyHtml = `<strong>${formattedUser}:</strong> <span class="msg-content text-content">${escapeHtml(msg)}</span>`;
+                bodyHtml = `<strong>${formattedUser}:</strong> <span class="msg-content text-content">${linkify(msg)}</span>`;
             }
 
             msgElement.innerHTML = `${replyHtml}${bodyHtml}`;
@@ -2379,7 +2399,7 @@
                 if (!target || target.dataset.deleted === 'true') return;
                 const contentEl = target.querySelector('.text-content');
                 if (!contentEl) return;
-                contentEl.textContent = newText;
+                contentEl.innerHTML = linkify(newText);
                 if (!target.querySelector('.msg-edited-tag')) {
                     contentEl.insertAdjacentHTML('afterend', ` <span class="msg-edited-tag" style="color:#94a3b8; font-size:11px;">(edited)</span>`);
                 }
@@ -2889,6 +2909,25 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
+        // Message text -> safe HTML with tappable links.
+        // The whole text is escaped first (so nothing the sender typed can become markup); then only
+        // http:// https:// and www. addresses are wrapped in <a>. javascript:, data: etc. never match.
+        function linkify(str) {
+            return escapeHtml(str).replace(/\b((?:https?:\/\/|www\.)(?:(?!&quot;|&lt;|&gt;)\S)+)/gi, (match) => {
+                let url = match, tail = '';
+                // trailing punctuation belongs to the sentence, not to the link
+                for (;;) {
+                    let m = url.match(/(?:[.,!?;:\]]|&amp;|&#39;)$/);
+                    // a closing ) only belongs to the link when it has its own (
+                    if (!m && /\)$/.test(url) && (url.split(')').length - 1) > (url.split('(').length - 1)) m = [')'];
+                    if (!m) break;
+                    tail = m[0] + tail; url = url.slice(0, -m[0].length);
+                }
+                if (url.length < 8) return match;
+                const href = /^www\./i.test(url) ? 'https://' + url : url;
+                return `<a class="msg-link" href="${href}" target="_blank" rel="noopener noreferrer nofollow ugc" onclick="event.stopPropagation()">${url}</a>${tail}`;
+            });
+        }
         // Only https URLs are allowed as media sources; anything else renders as an empty string
         function safeMediaSrc(u) {
             try {
@@ -3013,7 +3052,7 @@
             } else if (data.mediaType === 'audio' && data.mediaUrl) {
                 bodyHtml = `<div class="msg-content voice-msg"><i class="fas fa-microphone"></i><audio src="${safeMediaSrc(data.mediaUrl)}" controls onclick="event.stopPropagation()"></audio></div>`;
             } else {
-                bodyHtml = `<span class="text-content">${escapeHtml(data.text)}</span>`;
+                bodyHtml = `<span class="text-content">${linkify(data.text)}</span>`;
             }
 
             el.innerHTML = `<strong>${escapeHtml(data.from)}:</strong> ${bodyHtml}${editedTag}${readStatus}`;
@@ -3136,7 +3175,7 @@
                 if (!target) return;
                 target.dataset.text = newText;
                 const textEl = target.querySelector('.text-content');
-                if (textEl) textEl.textContent = newText;
+                if (textEl) textEl.innerHTML = linkify(newText);
                 if (!target.querySelector('.dm-edited-tag')) {
                     const strongEl = target.querySelector('strong');
                     if (strongEl) strongEl.insertAdjacentHTML('afterend', ` <span class="dm-edited-tag" style="font-size:10px; color:#94a3b8;">(edited)</span>`);
@@ -3389,7 +3428,7 @@
             const userMsgDiv = document.createElement('div');
             userMsgDiv.classList.add('msg', 'my-msg');
             const formattedUser = window.formatUsername(window.currentUsername || 'You');
-            userMsgDiv.innerHTML = `<strong>${formattedUser}:</strong> <span class="text-content">${escapeHtml(userText)}</span>`;
+            userMsgDiv.innerHTML = `<strong>${formattedUser}:</strong> <span class="text-content">${linkify(userText)}</span>`;
             aiChatBox.appendChild(userMsgDiv);
             inputField.value = "";
             aiChatBox.scrollTop = aiChatBox.scrollHeight;
@@ -3422,7 +3461,7 @@
 
                 const aiMsgDiv = document.createElement('div');
                 aiMsgDiv.classList.add('msg', 'other-msg');
-                aiMsgDiv.innerHTML = `<strong>Hamma AI 🤖:</strong> <span class="text-content">${escapeHtml(data.reply)}</span>`;
+                aiMsgDiv.innerHTML = `<strong>Hamma AI 🤖:</strong> <span class="text-content">${linkify(data.reply)}</span>`;
                 aiChatBox.appendChild(aiMsgDiv);
             } catch (error) {
                 typingDiv.innerHTML = `<strong>Hamma AI 🤖:</strong> <span class="text-content">Error connecting to server.</span>`;
@@ -5335,6 +5374,81 @@
             window.socket.on('status-lists', (d) => record(d && d.online ? d.online.length : 0));
         } else if (++tries > 60) clearInterval(hook);
     }, 500);
+})();
+</script>
+<script>
+/* ===== Connection banner: "Reconnecting…" while the link to the server is down =====
+   Appears only after a short grace period (so a quick blip never flashes), never on the login screen,
+   never while the app is in the background, and disappears the moment the connection is back. */
+(function () {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const css = document.createElement('style');
+    css.textContent = `
+#conn-banner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:5000;display:flex;align-items:center;gap:9px;max-width:calc(100vw - 24px);
+  padding:9px 15px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.2;color:inherit;background:var(--ios-surface-2,#2c2c2e);
+  box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 0 0 .5px var(--ios-separator,rgba(255,255,255,.14));
+  transform:translate(-50%,-16px);opacity:0;pointer-events:none;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s}
+#conn-banner.show{transform:translate(-50%,0);opacity:1}
+#conn-banner.tap{pointer-events:auto;cursor:pointer}
+#conn-banner .cb-dot{width:14px;height:14px;flex:none;border-radius:50%;border:2px solid rgba(0,201,255,.28);border-top-color:#00c9ff;animation:cb-spin .8s linear infinite}
+#conn-banner.off .cb-dot{border:0;background:#ff9f0a;animation:none;width:9px;height:9px}
+@keyframes cb-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){#conn-banner{transition:opacity .2s;transform:translate(-50%,0)}#conn-banner .cb-dot{animation:none;border-top-color:rgba(0,201,255,.28);background:#00c9ff;border:0;width:9px;height:9px}}`;
+    document.head.appendChild(css);
+
+    const el = document.createElement('div');
+    el.id = 'conn-banner'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<span class="cb-dot" aria-hidden="true"></span><span class="cb-text"></span>';
+    document.body.appendChild(el);
+    const textEl = el.querySelector('.cb-text');
+
+    let everConnected = false, timer = 0, shownNow = false;
+    const sock = () => window.socket;
+    const loggedIn = () => !!window.currentUsername;
+
+    function hide() {
+        clearTimeout(timer); timer = 0;
+        if (!shownNow) return;
+        shownNow = false; el.classList.remove('show', 'tap'); el.onclick = null;
+    }
+    function show(text, kind) {
+        textEl.textContent = text;
+        el.classList.toggle('off', kind === 'off');
+        el.classList.toggle('tap', kind === 'retry');
+        el.onclick = kind === 'retry' ? () => { const s = sock(); if (s) s.connect(); } : null;
+        shownNow = true; el.classList.add('show');
+    }
+    function evaluate() {
+        const s = sock();
+        if (!s || s.connected) { hide(); return; }
+        if (timer) return;
+        // 1.5 s grace once we were connected before; 4 s on the very first connect after loading
+        timer = setTimeout(() => {
+            timer = 0;
+            const s2 = sock();
+            if (!s2 || s2.connected || document.hidden || !loggedIn() || document.querySelector('.banned-overlay')) return;
+            if (!navigator.onLine) show('No internet connection', 'off');
+            else if (s2.active === false) show('Disconnected — tap to retry', 'retry');
+            else show(everConnected ? 'Reconnecting…' : 'Connecting…', 'spin');
+        }, everConnected ? 1500 : 4000);
+    }
+
+    let tries = 0;
+    const hook = setInterval(() => {
+        const s = sock();
+        if (s && s.on) {
+            clearInterval(hook);
+            if (s.connected) everConnected = true;
+            s.on('connect', () => { everConnected = true; hide(); });
+            s.on('disconnect', () => evaluate());
+            s.on('connect_error', () => evaluate());
+            evaluate();
+        } else if (++tries > 60) clearInterval(hook);
+    }, 500);
+
+    window.addEventListener('offline', () => { if (loggedIn() && !document.hidden) show('No internet connection', 'off'); });
+    window.addEventListener('online', () => { const s = sock(); if (s && s.connected) hide(); else { hide(); evaluate(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else evaluate(); });
 })();
 </script>
 </body>
