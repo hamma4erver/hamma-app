@@ -4298,7 +4298,8 @@
     <script>
     // ===== Lenis smooth scroll for the chat + scrollable windows =====
     window.addEventListener('DOMContentLoaded', function () {
-        if (typeof window.Lenis === 'undefined') return;
+        // Phones use native momentum scrolling; avoid a permanent animation-frame loop.
+        if (window.HAMMA_PHONE || typeof window.Lenis === 'undefined') return;
         const targets = [document.getElementById('chat-box')]
             .concat(Array.from(document.querySelectorAll('.rp-list, .legal-body, .st-card-wrap')))
             .filter(Boolean);
