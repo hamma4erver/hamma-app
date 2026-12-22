@@ -2071,3 +2071,139 @@ html { overflow-x: clip; }
 .msg.my-msg a.msg-link { color: inherit; }
 .msg a.msg-link:hover { text-decoration-thickness: 2px; }
 html[data-theme="light"] .msg.other-msg a.msg-link { color: #0a64d6; }
+
+/* =====================================================================
+   Hamma Chat — lightweight Apple Glass + Discord finish
+   Keep glass effects restrained and avoid large-area blur/continuous motion.
+   ===================================================================== */
+:root {
+    --hm-glass-bg: rgba(30, 32, 52, .76);
+    --hm-glass-border: rgba(190, 190, 255, .14);
+    --hm-glass-highlight: rgba(255, 255, 255, .07);
+    --hm-accent: #8b7cff;
+    --hm-accent-soft: rgba(139, 124, 255, .14);
+}
+
+body {
+    background: radial-gradient(ellipse at 15% 0%, #17152d 0%, #0c0d18 48%, #101426 100%);
+    animation: none;
+}
+
+/* Small, local surfaces only: no blur across the full chat canvas. */
+.login-card,
+.sidebar,
+.modal-card,
+.hm-panel {
+    background: var(--hm-glass-bg);
+    border: 1px solid var(--hm-glass-border);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .22), inset 0 1px 0 var(--hm-glass-highlight);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.login-card { border-radius: 22px; }
+.sidebar {
+    background: rgba(20, 21, 36, .82);
+    border-right-color: var(--hm-glass-border);
+}
+.chat-container { background: transparent; border: 0; box-shadow: none; }
+.chat-header {
+    border: 1px solid rgba(190, 190, 255, .09);
+    border-radius: 15px;
+    background: rgba(27, 28, 46, .48);
+}
+.chat-title { color: #dcd8ff; }
+.user-badge {
+    background: var(--hm-accent-soft);
+    border: 1px solid rgba(139, 124, 255, .2);
+    color: #dcd8ff;
+}
+#chat-box {
+    background: rgba(17, 18, 31, .76);
+    border: 1px solid rgba(190, 190, 255, .11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.msg { animation: none; }
+.my-msg, .my-msg:hover {
+    background: linear-gradient(135deg, #6657d9, #5146b7);
+}
+.other-msg, .other-msg:hover {
+    background: rgba(49, 51, 75, .94);
+    border: 1px solid rgba(190, 190, 255, .07);
+}
+.btn-primary, .modal-btn.confirm, .send-btn {
+    background: linear-gradient(135deg, #7668ed, #5269d7);
+    box-shadow: 0 3px 10px rgba(91, 91, 210, .16);
+}
+.btn-primary:hover, .send-btn:hover { box-shadow: 0 3px 10px rgba(91, 91, 210, .16); }
+.btn-secondary, .modal-btn.cancel, .icon-btn {
+    background: rgba(53, 54, 78, .78);
+    border: 1px solid rgba(190, 190, 255, .10);
+}
+.icon-btn { color: #bdb5ff; }
+input, .input-group input {
+    background: rgba(35, 36, 56, .82);
+    border-color: rgba(190, 190, 255, .10);
+}
+.modal-overlay {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+.modal-card { background: rgba(30, 31, 49, .96); }
+.new-msg-pill {
+    background: rgba(42, 43, 66, .96);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: rgba(190, 190, 255, .16);
+}
+
+/* Stop decorative full-screen motion and expensive glow effects. */
+.login-container::before { animation: none; filter: none; opacity: .18; }
+.parallax-blob { display: none; }
+.glow-orb { filter: blur(18px); opacity: .22; }
+
+html[data-theme="light"] {
+    --hm-glass-bg: rgba(255, 255, 255, .88);
+    --hm-glass-border: rgba(75, 85, 120, .14);
+    --hm-glass-highlight: rgba(255, 255, 255, .65);
+    --hm-accent: #6655d8;
+    --hm-accent-soft: rgba(102, 85, 216, .10);
+}
+html[data-theme="light"] body {
+    background: radial-gradient(ellipse at 15% 0%, #f0efff 0%, #f5f6fb 55%, #e9edf8 100%) !important;
+}
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .login-card,
+html[data-theme="light"] .modal-card,
+html[data-theme="light"] .hm-panel {
+    background: var(--hm-glass-bg);
+    border-color: var(--hm-glass-border);
+    box-shadow: 0 10px 28px rgba(35, 40, 70, .09), inset 0 1px 0 var(--hm-glass-highlight);
+}
+html[data-theme="light"] .chat-header { background: rgba(255, 255, 255, .56); }
+html[data-theme="light"] #chat-box { background: rgba(255, 255, 255, .78); }
+html[data-theme="light"] .chat-title,
+html[data-theme="light"] .user-badge { color: #5144ad; }
+html[data-theme="light"] .user-badge { background: var(--hm-accent-soft); }
+html[data-theme="light"] .other-msg,
+html[data-theme="light"] .other-msg:hover {
+    background: #e9e9f5;
+    border-color: rgba(75, 85, 120, .08);
+}
+html[data-theme="light"] .btn-secondary,
+html[data-theme="light"] .modal-btn.cancel,
+html[data-theme="light"] .icon-btn { background: #ececf6; color: #5144ad; }
+html[data-theme="light"] input,
+html[data-theme="light"] .input-group input { background: #f0f0f8; }
+html[data-theme="light"] .modal-card { background: rgba(255, 255, 255, .97); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
