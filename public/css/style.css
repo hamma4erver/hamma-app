@@ -2282,3 +2282,113 @@ html[data-theme="light"] .modal-card { background: rgba(255, 255, 255, .97); }
         transition-duration: .14s;
     }
 }
+
+
+/* =====================================================================
+   HAMMA — Apple Glass / Discord visual refinement
+   Applied as a progressive layer: existing component structure and IDs stay intact.
+   ===================================================================== */
+:root {
+    --hm-midnight: #080d1b;
+    --hm-panel: rgba(15, 24, 43, .78);
+    --hm-panel-strong: rgba(12, 20, 37, .94);
+    --hm-line: rgba(148, 190, 255, .13);
+    --hm-blue: #397bff;
+    --hm-cyan: #43d9f5;
+    --hm-text: #eef5ff;
+    --hm-muted: #91a3bd;
+}
+body {
+    background: radial-gradient(ellipse at 18% 8%, rgba(28, 87, 180, .20), transparent 38%),
+                radial-gradient(ellipse at 88% 88%, rgba(0, 194, 222, .10), transparent 34%),
+                var(--hm-midnight);
+    color: var(--hm-text);
+}
+.login-container {
+    background: radial-gradient(ellipse at 50% 12%, rgba(35, 91, 180, .20), transparent 48%), var(--hm-midnight);
+}
+.login-card,
+.sidebar,
+.chat-container,
+.modal-card,
+.hm-panel,
+.ai-chat-modal {
+    border-color: var(--hm-line);
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .045);
+}
+.login-card {
+    background: linear-gradient(145deg, rgba(25, 39, 66, .84), rgba(9, 16, 31, .90));
+    border-radius: 26px;
+}
+.login-card h1 {
+    background: linear-gradient(110deg, #f4f8ff 8%, var(--hm-cyan) 52%, #6b9dff 92%);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+.sidebar {
+    background: linear-gradient(180deg, rgba(15, 25, 45, .94), rgba(9, 16, 30, .94));
+    border-right: 1px solid var(--hm-line);
+}
+.chat-container {
+    background: linear-gradient(145deg, rgba(16, 27, 48, .76), rgba(8, 14, 27, .88));
+    border: 1px solid var(--hm-line);
+    border-radius: 22px;
+}
+.chat-header {
+    background: rgba(15, 25, 44, .72);
+    border-bottom: 1px solid var(--hm-line);
+}
+.chat-title { color: #edf5ff; letter-spacing: -.025em; }
+#chat-box {
+    background: rgba(5, 11, 23, .34);
+    border: 1px solid rgba(145, 181, 235, .08);
+    border-radius: 18px;
+}
+.my-msg {
+    background: linear-gradient(135deg, #2868e8, #3157c9);
+    border: 1px solid rgba(139, 190, 255, .25);
+    box-shadow: 0 5px 18px rgba(25, 83, 200, .16);
+}
+.other-msg {
+    background: rgba(30, 43, 66, .82);
+    border: 1px solid rgba(155, 185, 230, .10);
+}
+.input-area input,
+.input-area textarea,
+.input-group input {
+    border-color: rgba(139, 177, 235, .18);
+    background: rgba(7, 14, 28, .72);
+}
+.input-area input:focus,
+.input-area textarea:focus,
+.input-group input:focus {
+    border-color: rgba(67, 217, 245, .72);
+    box-shadow: 0 0 0 3px rgba(67, 217, 245, .10);
+}
+.btn-primary,
+.send-btn {
+    background: linear-gradient(120deg, #2868ed, #168fd0);
+    box-shadow: 0 7px 20px rgba(30, 111, 230, .22);
+}
+.btn-primary:hover,
+.send-btn:hover { filter: brightness(1.08); }
+.btn-secondary,
+.icon-btn {
+    border-color: var(--hm-line);
+    background: rgba(125, 157, 207, .09);
+}
+
+/* Small screens: keep the premium look while avoiding expensive full-screen blur. */
+@media (max-width: 900px), (pointer: coarse) {
+    body { background: var(--hm-midnight); animation: none; }
+    .login-card, .sidebar, .chat-container, .modal-card, .hm-panel, .ai-chat-modal {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .20);
+    }
+    .chat-container { border-radius: 0; border-left: 0; border-right: 0; }
+    #chat-box { border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body, .login-card { animation: none !important; }
+}
