@@ -2207,3 +2207,78 @@ html[data-theme="light"] .modal-card { background: rgba(255, 255, 255, .97); }
         transition-duration: .01ms !important;
     }
 }
+
+
+/* =====================================================================
+   Hamma Chat — phone performance pass
+   Keep native touch scrolling and short UI transitions; drop decorative GPU work.
+   ===================================================================== */
+@media (pointer: coarse) and (max-width: 900px) {
+    /* Native scrolling is smoother and more battery-friendly on touch devices. */
+    html.is-phone,
+    html.is-phone body,
+    html.is-phone #chat-box,
+    html.is-phone .rp-list,
+    html.is-phone .legal-body,
+    html.is-phone .st-card-wrap {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    /* No large-area backdrop blur on phones. Preserve the glass look with opacity. */
+    html.is-phone .login-card,
+    html.is-phone .sidebar,
+    html.is-phone .modal-overlay,
+    html.is-phone .modal-card,
+    html.is-phone .hm-panel,
+    html.is-phone .ai-chat-modal,
+    html.is-phone #welcome-overlay,
+    html.is-phone #fb-overlay,
+    html.is-phone #room-bar .room-chip,
+    html.is-phone .new-msg-pill {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    /* Decorative moving glows do not add useful interaction on a small screen. */
+    html.is-phone .bg-blobs,
+    html.is-phone .bg-blobs .blob,
+    html.is-phone .parallax-bg,
+    html.is-phone .parallax-blob,
+    html.is-phone .glow-orb,
+    html.is-phone #welcome-overlay .wl-orb,
+    html.is-phone #fb-overlay .fb-aura {
+        animation: none !important;
+        filter: none !important;
+    }
+
+    html.is-phone .bg-blobs,
+    html.is-phone .parallax-bg { opacity: .12; }
+
+    /* Keep surfaces readable without expensive multi-layer shadows. */
+    html.is-phone .login-card,
+    html.is-phone .sidebar,
+    html.is-phone .modal-card,
+    html.is-phone .hm-panel,
+    html.is-phone .ai-chat-modal {
+        box-shadow: 0 5px 16px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .035);
+    }
+
+    /* Avoid hover-only work and keep transitions short without removing feedback. */
+    html.is-phone .msg:hover,
+    html.is-phone .room-chip:hover,
+    html.is-phone .social-btn:hover,
+    html.is-phone .rp-item:hover,
+    html.is-phone .st-kpi:hover {
+        transform: none;
+    }
+
+    html.is-phone .msg,
+    html.is-phone .btn-primary,
+    html.is-phone .send-btn,
+    html.is-phone .icon-btn,
+    html.is-phone .modal-card,
+    html.is-phone .hm-panel {
+        transition-duration: .14s;
+    }
+}
