@@ -2072,323 +2072,82 @@ html { overflow-x: clip; }
 .msg a.msg-link:hover { text-decoration-thickness: 2px; }
 html[data-theme="light"] .msg.other-msg a.msg-link { color: #0a64d6; }
 
-/* =====================================================================
-   Hamma Chat — lightweight Apple Glass + Discord finish
-   Keep glass effects restrained and avoid large-area blur/continuous motion.
-   ===================================================================== */
-:root {
-    --hm-glass-bg: rgba(30, 32, 52, .76);
-    --hm-glass-border: rgba(190, 190, 255, .14);
-    --hm-glass-highlight: rgba(255, 255, 255, .07);
-    --hm-accent: #8b7cff;
-    --hm-accent-soft: rgba(139, 124, 255, .14);
-}
+/* ===================================================================
+   Chat redesign: depth, grouped messages, "People online" panel
+   (colours come from the site's own --ios-* variables, so light/dark both work)
+   =================================================================== */
 
-body {
-    background: radial-gradient(ellipse at 15% 0%, #17152d 0%, #0c0d18 48%, #101426 100%);
-    animation: none;
+/* ---- bubbles (public chat + private messages) ---- */
+:is(#chat-box, #dm-box) .msg.other-msg {
+    background-color: var(--ios-surface-2);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0));
+    box-shadow: inset 0 0 0 .5px var(--ios-separator), 0 1px 2px rgba(0, 0, 0, .22);
 }
+:is(#chat-box, #dm-box) .msg.my-msg {
+    background-color: var(--ios-blue);
+    background-image: linear-gradient(160deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 62%);
+    box-shadow: 0 8px 18px -10px var(--ios-blue), inset 0 0 0 .5px rgba(255, 255, 255, .2);
+}
+#chat-box .msg { max-width: min(78%, 640px); }
 
-/* Small, local surfaces only: no blur across the full chat canvas. */
-.login-card,
-.sidebar,
-.modal-card,
-.hm-panel {
-    background: var(--hm-glass-bg);
-    border: 1px solid var(--hm-glass-border);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, .22), inset 0 1px 0 var(--hm-glass-highlight);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-}
+/* ---- grouped messages in the public chat ---- */
+#chat-box .msg:is(.hm-first, .hm-cont) { margin-bottom: 0; }
+#chat-box .msg.hm-first { margin-top: 10px; }
+#chat-box .msg.hm-cont { margin-top: 2px; }
+#chat-box .msg.hm-first:first-child, #chat-box .hist-divider + .msg.hm-first { margin-top: 4px; }
 
-.login-card { border-radius: 22px; }
-.sidebar {
-    background: rgba(20, 21, 36, .82);
-    border-right-color: var(--hm-glass-border);
-}
-.chat-container { background: transparent; border: 0; box-shadow: none; }
-.chat-header {
-    border: 1px solid rgba(190, 190, 255, .09);
-    border-radius: 15px;
-    background: rgba(27, 28, 46, .48);
-}
-.chat-title { color: #dcd8ff; }
-.user-badge {
-    background: var(--hm-accent-soft);
-    border: 1px solid rgba(139, 124, 255, .2);
-    color: #dcd8ff;
-}
-#chat-box {
-    background: rgba(17, 18, 31, .76);
-    border: 1px solid rgba(190, 190, 255, .11);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-.msg { animation: none; }
-.my-msg, .my-msg:hover {
-    background: linear-gradient(135deg, #6657d9, #5146b7);
-}
-.other-msg, .other-msg:hover {
-    background: rgba(49, 51, 75, .94);
-    border: 1px solid rgba(190, 190, 255, .07);
-}
-.btn-primary, .modal-btn.confirm, .send-btn {
-    background: linear-gradient(135deg, #7668ed, #5269d7);
-    box-shadow: 0 3px 10px rgba(91, 91, 210, .16);
-}
-.btn-primary:hover, .send-btn:hover { box-shadow: 0 3px 10px rgba(91, 91, 210, .16); }
-.btn-secondary, .modal-btn.cancel, .icon-btn {
-    background: rgba(53, 54, 78, .78);
-    border: 1px solid rgba(190, 190, 255, .10);
-}
-.icon-btn { color: #bdb5ff; }
-input, .input-group input {
-    background: rgba(35, 36, 56, .82);
-    border-color: rgba(190, 190, 255, .10);
-}
-.modal-overlay {
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-}
-.modal-card { background: rgba(30, 31, 49, .96); }
-.new-msg-pill {
-    background: rgba(42, 43, 66, .96);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-color: rgba(190, 190, 255, .16);
-}
+/* name above the text (first message of a group only), coloured like the person's avatar */
+#chat-box .msg-name { display: none; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; line-height: 1.2; margin-bottom: 3px; color: var(--uc, var(--ios-label-2)); }
+#chat-box .msg.other-msg.hm-first .msg-name { display: block; padding-right: 46px; }
 
-/* Stop decorative full-screen motion and expensive glow effects. */
-.login-container::before { animation: none; filter: none; opacity: .18; }
-.parallax-blob { display: none; }
-.glow-orb { filter: blur(18px); opacity: .22; }
+/* avatar sits in its own gutter, only at the top of a group; the rest of the group lines up with it */
+#chat-box .msg.other-msg { margin-left: 42px; }
+#chat-box .msg > .av { display: none; position: absolute; left: -42px; top: 0; width: 32px; height: 32px; margin: 0; font-size: 17px; box-shadow: 0 0 0 2px var(--ios-surface); }
+#chat-box .msg.other-msg.hm-first > .av { display: inline-flex; }
+#chat-box .msg.my-msg > .av { display: none !important; }
 
-html[data-theme="light"] {
-    --hm-glass-bg: rgba(255, 255, 255, .88);
-    --hm-glass-border: rgba(75, 85, 120, .14);
-    --hm-glass-highlight: rgba(255, 255, 255, .65);
-    --hm-accent: #6655d8;
-    --hm-accent-soft: rgba(102, 85, 216, .10);
-}
-html[data-theme="light"] body {
-    background: radial-gradient(ellipse at 15% 0%, #f0efff 0%, #f5f6fb 55%, #e9edf8 100%) !important;
-}
-html[data-theme="light"] .sidebar,
-html[data-theme="light"] .login-card,
-html[data-theme="light"] .modal-card,
-html[data-theme="light"] .hm-panel {
-    background: var(--hm-glass-bg);
-    border-color: var(--hm-glass-border);
-    box-shadow: 0 10px 28px rgba(35, 40, 70, .09), inset 0 1px 0 var(--hm-glass-highlight);
-}
-html[data-theme="light"] .chat-header { background: rgba(255, 255, 255, .56); }
-html[data-theme="light"] #chat-box { background: rgba(255, 255, 255, .78); }
-html[data-theme="light"] .chat-title,
-html[data-theme="light"] .user-badge { color: #5144ad; }
-html[data-theme="light"] .user-badge { background: var(--hm-accent-soft); }
-html[data-theme="light"] .other-msg,
-html[data-theme="light"] .other-msg:hover {
-    background: #e9e9f5;
-    border-color: rgba(75, 85, 120, .08);
-}
-html[data-theme="light"] .btn-secondary,
-html[data-theme="light"] .modal-btn.cancel,
-html[data-theme="light"] .icon-btn { background: #ececf6; color: #5144ad; }
-html[data-theme="light"] input,
-html[data-theme="light"] .input-group input { background: #f0f0f8; }
-html[data-theme="light"] .modal-card { background: rgba(255, 255, 255, .97); }
+/* corners: a group reads as one stack of bubbles */
+#chat-box .msg.other-msg.hm-cont { border-top-left-radius: 6px; }
+#chat-box .msg.other-msg:is(.hm-first, .hm-cont):not(.hm-last) { border-bottom-left-radius: 6px; }
+#chat-box .msg.my-msg.hm-cont { border-top-right-radius: 6px; }
+#chat-box .msg.my-msg:is(.hm-first, .hm-cont):not(.hm-last) { border-bottom-right-radius: 6px; }
 
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        scroll-behavior: auto !important;
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important;
+/* time: top-right of a group's first bubble (others), under the last bubble (mine) */
+#chat-box .msg.other-msg.hm-first::before { content: attr(data-time); position: absolute; top: 9px; right: 13px; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--ios-label-2); opacity: .8; }
+#chat-box .msg.my-msg.hm-last { margin-bottom: 15px; }
+#chat-box .msg.my-msg.hm-last::after { content: attr(data-time); position: absolute; right: 4px; bottom: -16px; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--ios-label-2); opacity: .8; }
+
+/* ---- message box ---- */
+#message { transition: box-shadow .2s ease; }
+#message:focus { box-shadow: 0 0 0 1.5px rgba(10, 132, 255, .55), 0 0 26px -8px rgba(10, 132, 255, .55); }
+
+/* ---- "People online" panel: wide screens only ---- */
+#hm-side { display: none; }
+@media (min-width: 1000px) {
+    #hm-side { display: flex; flex: none; width: 284px; padding: 20px 20px 20px 4px; min-height: 0; }
+    #hm-side .hs-card {
+        flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 22px;
+        background-color: var(--ios-surface);
+        background-image: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02));
+        box-shadow: inset 0 0 0 .5px var(--ios-separator), 0 24px 60px -30px rgba(0, 0, 0, .8);
+        -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
     }
+    #hm-side .hs-head { display: flex; align-items: center; gap: 9px; padding: 17px 18px 12px; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ios-label-2); }
+    #hm-side .hs-head .live-dot { margin-right: 0; }
+    #hm-side .hs-head b { margin-left: auto; font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--ios-separator); color: inherit; font-variant-numeric: tabular-nums; }
+    #hs-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; overscroll-behavior: contain; }
+    #hs-list::-webkit-scrollbar { width: 5px; } #hs-list::-webkit-scrollbar-thumb { background: var(--ios-separator); border-radius: 10px; }
+    .hs-row { display: flex; align-items: center; gap: 11px; padding: 7px 10px; border-radius: 13px; cursor: pointer; transition: background .15s ease; }
+    .hs-row:hover, .hs-row:focus-visible { background: var(--ios-separator); }
+    .hs-avwrap { position: relative; flex: none; display: inline-flex; }
+    .hs-row .av { width: 34px; height: 34px; margin: 0; font-size: 18px; cursor: pointer; }
+    .hs-pres { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 2.5px var(--ios-surface); }
+    .hs-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .hs-name { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hs-sub { font-size: 11.5px; color: var(--ios-label-2); }
 }
 
-
-/* =====================================================================
-   Hamma Chat — phone performance pass
-   Keep native touch scrolling and short UI transitions; drop decorative GPU work.
-   ===================================================================== */
-@media (pointer: coarse) and (max-width: 900px) {
-    /* Native scrolling is smoother and more battery-friendly on touch devices. */
-    html.is-phone,
-    html.is-phone body,
-    html.is-phone #chat-box,
-    html.is-phone .rp-list,
-    html.is-phone .legal-body,
-    html.is-phone .st-card-wrap {
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior: contain;
-    }
-
-    /* No large-area backdrop blur on phones. Preserve the glass look with opacity. */
-    html.is-phone .login-card,
-    html.is-phone .sidebar,
-    html.is-phone .modal-overlay,
-    html.is-phone .modal-card,
-    html.is-phone .hm-panel,
-    html.is-phone .ai-chat-modal,
-    html.is-phone #welcome-overlay,
-    html.is-phone #fb-overlay,
-    html.is-phone #room-bar .room-chip,
-    html.is-phone .new-msg-pill {
-        -webkit-backdrop-filter: none !important;
-        backdrop-filter: none !important;
-    }
-
-    /* Decorative moving glows do not add useful interaction on a small screen. */
-    html.is-phone .bg-blobs,
-    html.is-phone .bg-blobs .blob,
-    html.is-phone .parallax-bg,
-    html.is-phone .parallax-blob,
-    html.is-phone .glow-orb,
-    html.is-phone #welcome-overlay .wl-orb,
-    html.is-phone #fb-overlay .fb-aura {
-        animation: none !important;
-        filter: none !important;
-    }
-
-    html.is-phone .bg-blobs,
-    html.is-phone .parallax-bg { opacity: .12; }
-
-    /* Keep surfaces readable without expensive multi-layer shadows. */
-    html.is-phone .login-card,
-    html.is-phone .sidebar,
-    html.is-phone .modal-card,
-    html.is-phone .hm-panel,
-    html.is-phone .ai-chat-modal {
-        box-shadow: 0 5px 16px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .035);
-    }
-
-    /* Avoid hover-only work and keep transitions short without removing feedback. */
-    html.is-phone .msg:hover,
-    html.is-phone .room-chip:hover,
-    html.is-phone .social-btn:hover,
-    html.is-phone .rp-item:hover,
-    html.is-phone .st-kpi:hover {
-        transform: none;
-    }
-
-    html.is-phone .msg,
-    html.is-phone .btn-primary,
-    html.is-phone .send-btn,
-    html.is-phone .icon-btn,
-    html.is-phone .modal-card,
-    html.is-phone .hm-panel {
-        transition-duration: .14s;
-    }
-}
-
-
-/* =====================================================================
-   HAMMA — Apple Glass / Discord visual refinement
-   Applied as a progressive layer: existing component structure and IDs stay intact.
-   ===================================================================== */
-:root {
-    --hm-midnight: #080d1b;
-    --hm-panel: rgba(15, 24, 43, .78);
-    --hm-panel-strong: rgba(12, 20, 37, .94);
-    --hm-line: rgba(148, 190, 255, .13);
-    --hm-blue: #397bff;
-    --hm-cyan: #43d9f5;
-    --hm-text: #eef5ff;
-    --hm-muted: #91a3bd;
-}
-body {
-    background: radial-gradient(ellipse at 18% 8%, rgba(28, 87, 180, .20), transparent 38%),
-                radial-gradient(ellipse at 88% 88%, rgba(0, 194, 222, .10), transparent 34%),
-                var(--hm-midnight);
-    color: var(--hm-text);
-}
-.login-container {
-    background: radial-gradient(ellipse at 50% 12%, rgba(35, 91, 180, .20), transparent 48%), var(--hm-midnight);
-}
-.login-card,
-.sidebar,
-.chat-container,
-.modal-card,
-.hm-panel,
-.ai-chat-modal {
-    border-color: var(--hm-line);
-    box-shadow: 0 18px 55px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .045);
-}
-.login-card {
-    background: linear-gradient(145deg, rgba(25, 39, 66, .84), rgba(9, 16, 31, .90));
-    border-radius: 26px;
-}
-.login-card h1 {
-    background: linear-gradient(110deg, #f4f8ff 8%, var(--hm-cyan) 52%, #6b9dff 92%);
-    -webkit-background-clip: text;
-    background-clip: text;
-}
-.sidebar {
-    background: linear-gradient(180deg, rgba(15, 25, 45, .94), rgba(9, 16, 30, .94));
-    border-right: 1px solid var(--hm-line);
-}
-.chat-container {
-    background: linear-gradient(145deg, rgba(16, 27, 48, .76), rgba(8, 14, 27, .88));
-    border: 1px solid var(--hm-line);
-    border-radius: 22px;
-}
-.chat-header {
-    background: rgba(15, 25, 44, .72);
-    border-bottom: 1px solid var(--hm-line);
-}
-.chat-title { color: #edf5ff; letter-spacing: -.025em; }
-#chat-box {
-    background: rgba(5, 11, 23, .34);
-    border: 1px solid rgba(145, 181, 235, .08);
-    border-radius: 18px;
-}
-.my-msg {
-    background: linear-gradient(135deg, #2868e8, #3157c9);
-    border: 1px solid rgba(139, 190, 255, .25);
-    box-shadow: 0 5px 18px rgba(25, 83, 200, .16);
-}
-.other-msg {
-    background: rgba(30, 43, 66, .82);
-    border: 1px solid rgba(155, 185, 230, .10);
-}
-.input-area input,
-.input-area textarea,
-.input-group input {
-    border-color: rgba(139, 177, 235, .18);
-    background: rgba(7, 14, 28, .72);
-}
-.input-area input:focus,
-.input-area textarea:focus,
-.input-group input:focus {
-    border-color: rgba(67, 217, 245, .72);
-    box-shadow: 0 0 0 3px rgba(67, 217, 245, .10);
-}
-.btn-primary,
-.send-btn {
-    background: linear-gradient(120deg, #2868ed, #168fd0);
-    box-shadow: 0 7px 20px rgba(30, 111, 230, .22);
-}
-.btn-primary:hover,
-.send-btn:hover { filter: brightness(1.08); }
-.btn-secondary,
-.icon-btn {
-    border-color: var(--hm-line);
-    background: rgba(125, 157, 207, .09);
-}
-
-/* Small screens: keep the premium look while avoiding expensive full-screen blur. */
-@media (max-width: 900px), (pointer: coarse) {
-    body { background: var(--hm-midnight); animation: none; }
-    .login-card, .sidebar, .chat-container, .modal-card, .hm-panel, .ai-chat-modal {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, .20);
-    }
-    .chat-container { border-radius: 0; border-left: 0; border-right: 0; }
-    #chat-box { border-radius: 14px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    body, .login-card { animation: none !important; }
-}
+/* Wide screens: the user badge no longer sits on top of the "online" pill */
+@media (min-width: 769px) { .chat-header #user-display-tag { position: static; right: auto; flex-shrink: 0; } }
+/* Light theme: pale avatar colours stay readable as names */
+html[data-theme="light"] #chat-box .msg-name { filter: brightness(.68) saturate(1.25); }
