@@ -12,10 +12,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 // Safety net: a malformed client event must never be able to crash the whole server
 process.on('unhandledRejection', (e) => console.error('unhandledRejection:', e && e.message ? e.message : e));
-process.on('uncaughtException', (e) => {
-    console.error('Fatal uncaughtException — exiting so the process manager can restart safely:', e);
-    process.exit(1);
-});
+process.on('uncaughtException', (e) => console.error('uncaughtException:', e && e.message ? e.message : e));
 const MAX_SOCKETS_PER_IP = 40;
 const socketsPerIp = new Map();
 function clientIpOf(socket) {
@@ -472,10 +469,10 @@ const OWNER_NAMES = ["hamma", "hamma admin", "othmani hiba"];
 // Set OWNER_UIDS on Render as a comma-separated list. Until it's set, the old
 // name-based check stays active as a fallback so nobody gets locked out.
 const OWNER_UIDS = (process.env.OWNER_UIDS || '').split(',').map(x => x.trim()).filter(Boolean);
-if (!OWNER_UIDS.length) console.error("SECURITY CONFIG REQUIRED: OWNER_UIDS is not set. Owner privileges are disabled until the real Firebase UID(s) are configured in Render.");
+if (!OWNER_UIDS.length) console.warn("⚠️ OWNER_UIDS is not set — falling back to name-based owner check (spoofable). Set OWNER_UIDS in your environment.");
 function isOwnerIdentity(uid, name) {
-    // Never grant owner privileges from a display name: names are user-editable.
-    return !!uid && OWNER_UIDS.includes(uid);
+    if (OWNER_UIDS.length) return OWNER_UIDS.includes(uid);
+    return !!name && OWNER_NAMES.includes(String(name).toLowerCase());
 }
 
 // A brand-new account's ID token has no `name` claim until it is refreshed (the display name is
@@ -490,7 +487,7 @@ async function vetDisplayName(uid, rawName) {
     if (!name || name.length > 40 || BAD_NAME_CHARS.test(name)) return null;
     const lower = name.toLowerCase();
     // Reserved names: only the real owner uids may carry an owner name (needs OWNER_UIDS to be set)
-    if (OWNER_NAMES.includes(lower) && !OWNER_UIDS.includes(uid)) return null;
+    if (OWNER_UIDS.length && OWNER_NAMES.includes(lower) && !OWNER_UIDS.includes(uid)) return null;
     // The access-code name can never be worn by a normal account (unless that account is an owner)
     if (GUEST_ACCESS_NAME && lower === GUEST_ACCESS_NAME.toLowerCase() && uid !== GUEST_ACCOUNT_UID && !isOwnerIdentity(uid, name)) return null;
     // A registered username belongs to the uid that reserved it
@@ -531,11 +528,11 @@ async function resolveDisplayName(decoded) {
 // the code or the repo. A leaked code can only ever unlock that one name, never the owner role.
 //   GUEST_ACCESS_CODE = the secret code (the ONLY variable you must set in Render)
 //   GUEST_ACCESS_NAME = the one name allowed (default: othmani hiba)
-//   GUEST_ACCESS_ROLE = "moderator" by default; admin requires ALLOW_ACCESS_CODE_ADMIN=true
+//   GUEST_ACCESS_ROLE = "admin" (default) or "moderator"
 // ==================================================
 const GUEST_ACCESS_CODE = process.env.GUEST_ACCESS_CODE || '';
 const GUEST_ACCESS_NAME = (process.env.GUEST_ACCESS_NAME || 'othmani hiba').trim();
-const GUEST_ACCESS_ROLE = process.env.GUEST_ACCESS_ROLE === 'admin' && process.env.ALLOW_ACCESS_CODE_ADMIN === 'true' ? 'admin' : 'moderator';
+const GUEST_ACCESS_ROLE = process.env.GUEST_ACCESS_ROLE === 'moderator' ? 'moderator' : 'admin';
 // The access code now signs in to ONE real Firebase account (so voice, AI, DMs, friends all work).
 // GUEST_DISPLAY_NAME = the name shown in the chat (she can type either this or GUEST_ACCESS_NAME to log in).
 const GUEST_DISPLAY_NAME = (process.env.GUEST_DISPLAY_NAME || 'Hiba').trim();
@@ -682,7 +679,7 @@ app.get('/vapid-public-key', (req, res) => {
 // even though the chat itself only knows people by their display name.
 async function getRoleByUsername(username) {
     if (!username) return null;
-    // Owner role is UID-only; display-name matches never grant staff privileges.
+    if (!OWNER_UIDS.length && OWNER_NAMES.includes(username.toLowerCase())) return "admin";
     if (!db) return null;
     try {
         let snap = await db.collection('users').where('username', '==', username).limit(1).get();
@@ -895,7 +892,7 @@ setTimeout(loadHistory, 1500);
 
 function sendHistory(socket, room) {
     pruneHistory();
-    const items = (history.get(room) || []).map(e => e.data);
+    const items = (history.get(room) || []).map(e => Object.assign({ at: e.at }, e.data));
     socket.emit('chat-history', { room, messages: items });
     items.forEach(m => {
         const r = reactionSummary(m.id);
@@ -1377,7 +1374,7 @@ io.on('connection', (socket) => {
         } else if (/^Guest_\d{4}$/.test(String(data.user || ''))) {
             verifiedName = data.user;
         }
-        if (!verifiedName || socketUsers.get(socket.id) !== verifiedName) {
+        if (!verifiedName) {
             return socket.emit('system-msg', { text: 'Could not verify your identity — please log in again.', kind: 'error' });
         }
         const staffToken = data.idToken;
