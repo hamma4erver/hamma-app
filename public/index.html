@@ -2186,6 +2186,10 @@
             msgElement.dataset.sender = user;
             msgElement.dataset.rawtext = msg;
             msgElement.dataset.deleted = 'false';
+            const hmTs = window.__hmTs || Date.now(); window.__hmTs = 0;     // history passes the real send time
+            msgElement.dataset.ts = hmTs;
+            msgElement.dataset.time = (window.__hmFmt || (window.__hmFmt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }))).format(hmTs);
+            if (window.hmAvColor) msgElement.style.setProperty('--uc', window.hmAvColor(user));
 
             // What Reply/Translate/etc. should use right now: the real text normally,
             // but once this message is deleted, only staff (admin/mod) still get the
@@ -2208,7 +2212,7 @@
                 ? `<div class="reply-quote" data-jump-id="${escapeHtml(replyTo.id || '')}"><i class="fas fa-reply"></i> <strong>${escapeHtml(replyTo.user)}:</strong> ${escapeHtml((replyTo.text || '').slice(0, 80))}</div>`
                 : '';
 
-            let bodyHtml;
+            let bodyHtml, replyInBody = false;
             if (mediaType === 'sticker' && sticker) {
                 bodyHtml = `<span class="msg-content sticker-emoji">${escapeHtml(sticker)}</span>`;
             } else if (mediaType === 'image' && mediaUrl) {
@@ -2218,10 +2222,11 @@
             } else if (mediaType === 'audio' && mediaUrl) {
                 bodyHtml = `<div class="msg-content voice-msg"><i class="fas fa-microphone"></i><audio src="${safeMediaSrc(mediaUrl)}" controls onclick="event.stopPropagation()"></audio></div>`;
             } else {
-                bodyHtml = `<strong>${formattedUser}:</strong> <span class="msg-content text-content">${linkify(msg)}</span>`;
+                bodyHtml = `<strong class="msg-name">${formattedUser}</strong>${replyHtml}<span class="msg-content text-content">${linkify(msg)}</span>`;
+                replyInBody = true;
             }
 
-            msgElement.innerHTML = `${replyHtml}${bodyHtml}`;
+            msgElement.innerHTML = replyInBody ? bodyHtml : `${replyHtml}${bodyHtml}`;
             const wasNearBottom = isChatNearBottom();
             chatBox.appendChild(msgElement);
             if (isSelf || wasNearBottom) {
@@ -3934,10 +3939,13 @@
             s.className = 'av' + (cls ? ' ' + cls : ''); s.dataset.user = name; paint(s, name);
             return s;
         }
+        window.hmAvEl = avEl;
+        window.hmAvColor = (name) => avOf(name).c;
         function setAv(name, avatar) {
             if (!name) return;
             if (avatar) window.avatars[name] = avatar; else delete window.avatars[name];
             document.querySelectorAll('.av[data-user]').forEach(el => { if (el.dataset.user === name) paint(el, name); });
+            document.querySelectorAll('#chat-box .msg[data-sender]').forEach(el => { if (el.dataset.sender === name) el.style.setProperty('--uc', avOf(name).c); });
         }
 
         // avatar جنب كل رسالة نصية
@@ -3986,7 +3994,7 @@
 
         document.addEventListener('click', (e) => {
             const av = e.target.closest('.av');
-            if (!av || !av.closest('#chat-box') || !av.dataset.user) return;
+            if (!av || !av.closest('#chat-box, #hm-side') || !av.dataset.user) return;
             e.stopPropagation();
             const name = av.dataset.user;
             const slot = $('pc-av-slot'); slot.innerHTML = ''; slot.appendChild(avEl(name, 'lg'));
@@ -4298,8 +4306,7 @@
     <script>
     // ===== Lenis smooth scroll for the chat + scrollable windows =====
     window.addEventListener('DOMContentLoaded', function () {
-        // Phones use native momentum scrolling; avoid a permanent animation-frame loop.
-        if (window.HAMMA_PHONE || typeof window.Lenis === 'undefined') return;
+        if (typeof window.Lenis === 'undefined') return;
         const targets = [document.getElementById('chat-box')]
             .concat(Array.from(document.querySelectorAll('.rp-list, .legal-body, .st-card-wrap')))
             .filter(Boolean);
@@ -4570,6 +4577,7 @@
             messages.forEach(m => {
                 if (!m || document.querySelector('#chat-box [data-id="' + CSS.escape(String(m.id)) + '"]')) return;
                 if (m.avatar && m.user) window.avatars = Object.assign(window.avatars || {}, { [m.user]: m.avatar });
+                window.__hmTs = m.at || 0;
                 appendLocalMessage(m.id || Date.now(), m.user, m.msg, m.user === window.currentUsername, m.replyTo, m.mediaType, m.mediaUrl, m.sticker);
             });
         }
@@ -5450,6 +5458,79 @@
     window.addEventListener('offline', () => { if (loggedIn() && !document.hidden) show('No internet connection', 'off'); });
     window.addEventListener('online', () => { const s = sock(); if (s && s.connected) hide(); else { hide(); evaluate(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else evaluate(); });
+})();
+</script>
+<script>
+/* ===== Chat redesign: grouped messages + "People online" side panel (wide screens) ===== */
+(function () {
+    const GAP = 5 * 60 * 1000;            // a pause longer than 5 minutes starts a new group
+    const chat = document.getElementById('chat-box');
+    if (!chat) return;
+
+    // --- Group consecutive text messages from the same person: one avatar + name for the group ---
+    const plain = (el) => !!el && el.classList && el.classList.contains('msg') && !el.classList.contains('msg-media') && !el.classList.contains('msg-sticker') && !!el.dataset.sender;
+    function link(el) {
+        if (!plain(el)) return;
+        const prev = el.previousElementSibling;
+        const cont = plain(prev) && prev.dataset.sender === el.dataset.sender
+            && prev.classList.contains('my-msg') === el.classList.contains('my-msg')
+            && !el.querySelector(':scope > .reply-quote')
+            && Math.abs((+el.dataset.ts || 0) - (+prev.dataset.ts || 0)) < GAP;
+        el.classList.toggle('hm-cont', cont);
+        el.classList.toggle('hm-first', !cont);
+        el.classList.add('hm-last');
+        if (cont) prev.classList.remove('hm-last');
+    }
+    new MutationObserver((muts) => {
+        for (const m of muts) for (const n of m.addedNodes) {
+            if (n.nodeType !== 1 || !n.classList.contains('msg')) continue;
+            link(n);
+            const nx = n.nextElementSibling; if (nx && nx.classList.contains('msg')) link(nx);
+        }
+    }).observe(chat, { childList: true });
+
+    // --- "People online" panel (shown by CSS only on wide screens) ---
+    const screen = document.getElementById('chat-screen');
+    const container = screen && screen.querySelector('.chat-container');
+    if (!screen || !container) return;
+    const side = document.createElement('aside');
+    side.id = 'hm-side'; side.setAttribute('aria-label', 'People online');
+    side.innerHTML = '<div class="hs-card"><div class="hs-head"><span class="live-dot"></span><span class="hs-title">Online now</span><b id="hs-count">0</b></div><div id="hs-list"></div></div>';
+    container.after(side);
+    const listEl = side.querySelector('#hs-list'), countEl = side.querySelector('#hs-count');
+    let queued = false, names = [];
+    function draw() {
+        queued = false;
+        const me = window.currentUsername;
+        const sorted = [...new Set(names)].sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b)));
+        countEl.textContent = sorted.length;
+        const frag = document.createDocumentFragment();
+        sorted.forEach((n) => {
+            const row = document.createElement('div'); row.className = 'hs-row'; row.setAttribute('role', 'button'); row.tabIndex = 0;
+            const av = window.hmAvEl ? window.hmAvEl(n) : document.createElement('span');
+            const dot = document.createElement('i'); dot.className = 'hs-pres';
+            const wrap = document.createElement('span'); wrap.className = 'hs-avwrap'; wrap.append(av, dot);
+            const txt = document.createElement('span'); txt.className = 'hs-txt';
+            const nm = document.createElement('span'); nm.className = 'hs-name'; nm.innerHTML = window.formatUsername ? window.formatUsername(n) : '';
+            if (!nm.innerHTML) nm.textContent = n;
+            const sub = document.createElement('span'); sub.className = 'hs-sub'; sub.textContent = n === me ? 'You' : 'Online';
+            txt.append(nm, sub); row.append(wrap, txt);
+            const open = () => av.click();      // reuses the profile card
+            row.addEventListener('click', (e) => { if (e.target !== av) open(); });
+            row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+            frag.appendChild(row);
+        });
+        listEl.replaceChildren(frag);
+    }
+    const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+    let tries = 0;
+    const hook = setInterval(() => {
+        if (window.socket && window.socket.on) {
+            clearInterval(hook);
+            if (window.onlineSet) { names = [...window.onlineSet]; schedule(); }
+            window.socket.on('status-lists', (d) => { names = (d && d.online) || []; schedule(); });
+        } else if (++tries > 60) clearInterval(hook);
+    }, 500);
 })();
 </script>
 </body>
