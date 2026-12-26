@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hamma Chat — wipe the glass</title>
+<meta name="claude:search" content="An interactive welcome screen for Hamma Chat. Wipe a misted window with your finger or mouse to reveal a flower field that turns from night to day. Also a landing page, splash screen or fogged glass effect.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Instrument+Serif:ital@1&display=swap">
+<style>
+:root{--night:#02071c;--ink:#161616;--glass:rgba(12,22,52,.42);box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--night);color:#fff;font:400 16px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fog{touch-action:none;cursor:grab;transition:opacity 1.2s ease;z-index:2}
+#hint{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:3;text-align:center;pointer-events:none;text-shadow:0 2px 14px #000;transition:opacity .4s;font-size:15px;letter-spacing:.02em}
+#pct{display:block;font:400 34px/1.2 Geist,sans-serif;font-variant-numeric:tabular-nums}
+main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:22px clamp(20px,4vw,56px);gap:20px;background:linear-gradient(180deg,rgba(2,7,28,.5) 0%,rgba(2,7,28,.38) 22%,rgba(2,7,28,.18) 42%,rgba(2,7,28,.04) 60%,rgba(2,7,28,0) 72%)}
+header{display:flex;justify-content:space-between;align-items:center;opacity:0;transition:opacity .8s .3s}
+header b{font-weight:500;font-size:22px;letter-spacing:-.04em}
+a{color:inherit;text-decoration:none}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border:0;border-radius:100px;background:#fff;color:var(--ink);font:500 15px Geist,system-ui,sans-serif;white-space:nowrap;cursor:pointer;transition:transform .2s}
+.btn:hover{transform:scale(1.04)}
+.btn:focus-visible{outline:2px solid #40a3ff;outline-offset:3px}
+.ghost{background:var(--glass);color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+h1{font-weight:400;font-size:clamp(46px,9vw,116px);line-height:1;letter-spacing:-.045em;margin-top:clamp(8px,6vh,70px)}
+h1 span.l{display:block;white-space:nowrap}
+h1 .serif{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:1.18em;letter-spacing:-.02em}
+.ch{display:inline-block;white-space:pre;opacity:0;filter:blur(14px);transform:translateY(.18em);transition:opacity .9s,filter .9s,transform .9s cubic-bezier(.22,1,.36,1)}
+.in{opacity:0;transform:translateY(16px);transition:opacity .8s,transform .8s cubic-bezier(.22,1,.36,1)}
+.lead{max-width:420px;transition-delay:.7s;text-shadow:0 1px 10px rgba(2,7,28,.7)}
+.row{display:flex;flex-wrap:wrap;gap:10px;transition-delay:.9s}
+.card{margin-top:auto;align-self:flex-end;width:min(340px,100%);display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:28px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition-delay:1.3s;font-size:14.5px}
+.card p{padding:8px 13px;border-radius:18px;max-width:85%;background:rgba(255,255,255,.14);width:fit-content;opacity:0;transform:translateY(8px);transition:.5s}
+.card p.me{align-self:flex-end;background:#1a86ff}
+.card small{opacity:.7;letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.open header,.open .ch,.open .in,.open .card p{opacity:1;filter:none;transform:none}
+.open .card p:nth-of-type(1){transition-delay:1.9s}.open .card p:nth-of-type(2){transition-delay:2.7s}.open .card p:nth-of-type(3){transition-delay:3.5s}
+.open #hint{opacity:0}.open #fog{opacity:0;pointer-events:none}
+body:not(.open) main{visibility:hidden}
+@media(max-height:700px){.card p:nth-of-type(1){display:none}h1{margin-top:0;font-size:clamp(40px,12vw,84px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="fog" aria-label="Misted glass. Wipe it to continue."></canvas>
+<p id="hint">Wipe the glass<span id="pct">0%</span></p>
+<main>
+<header><b>hamma</b><a class="btn ghost" href="/">Open app</a></header>
+<h1 id="h" aria-label="Talk to your people."></h1>
+<p class="lead in">A room for your people. Public chat, private messages, voice notes and an AI that answers.</p>
+<div class="row in"><a class="btn" href="/">Join the chat ↗</a><button type="button" class="btn ghost" id="again">Wipe again</button></div>
+<aside class="card in" aria-label="Chat preview"><small>Just Chatting</small><p>Anyone up tonight?</p><p class="me">Always. Come in ✨</p><p>On my way 💙</p></aside>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),S=$('scene'),F=$('fog'),sc=S.getContext('2d'),fc=F.getContext('2d'),body=document.body;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,night,day,tmp,sun=0,cells,n=0,done=false,last=null,raf=0,timer=0,CW=0;
+const rng=s=>()=>(s=s*16807%2147483647)/2147483647;
+const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function field(isDay){
+  const c=make(W,H),g=c.getContext('2d'),r=rng(11),hz=H*.56;
+  const sky=g.createLinearGradient(0,0,0,hz);
+  (isDay?['#163e78','#2f6cb0','#6ea5d8','#b9cfe6','#ffd9c0']:['#01041a','#040b2c','#0a1747','#152763','#2b3f86']).forEach((col,i)=>sky.addColorStop(i/4,col));
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  if(!isDay)for(let i=0;i<220;i++){g.fillStyle=`rgba(215,230,255,${.2+r()*.7})`;g.fillRect(r()*W,r()*hz*.85,1+r()*1.4,1+r()*1.4)}else for(let i=0;i<220;i++){r();r();r();r();r()}
+  const ox=W*.72,oy=hz*(isDay?.9:.3),R=Math.min(W,H)*(isDay?.5:.22),o=g.createRadialGradient(ox,oy,0,ox,oy,R);
+  o.addColorStop(0,isDay?'rgba(255,238,214,.95)':'rgba(214,228,255,.9)');o.addColorStop(.12,isDay?'rgba(255,204,170,.6)':'rgba(150,180,255,.25)');o.addColorStop(.5,isDay?'rgba(232,160,190,.22)':'rgba(90,120,220,.07)');o.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=o;g.fillRect(0,0,W,H);
+  [[hz-H*.05,isDay?'#4d7a8c':'#0b1a44'],[hz,isDay?'#3f6b4c':'#06102a']].forEach(([y,col],k)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,H);g.lineTo(0,y);for(let x=0;x<=W+40;x+=40)g.lineTo(x,y+Math.sin(x/(W*.13)+k*2)*H*.022);g.lineTo(W,H);g.fill()});
+  const ground=g.createLinearGradient(0,hz,0,H);ground.addColorStop(0,isDay?'rgba(86,128,62,0)':'rgba(8,18,44,0)');ground.addColorStop(1,isDay?'#1f3d22':'#010617');g.fillStyle=ground;g.fillRect(0,hz,W,H-hz);
+  const pal=isDay?['#fff6e8','#ffd166','#ff9fb2','#b8a1ff','#ff7b5c','#8fd3ff']:['#5f7fd0','#7f9be8','#4860a8','#8c7fd6','#3d579c','#9fc0ff'];
+  const N=Math.min(2600,Math.round(W*H/620));
+  for(let i=0;i<N;i++){
+    const d=i/N,y=hz+Math.pow(d,1.35)*(H-hz)+r()*14,x=r()*W,s=(1.2+d*d*d*Math.min(W,H)*.022)*(.6+r()*.8),col=pal[r()*pal.length|0],sway=(r()-.5)*s*3;
+    g.strokeStyle=isDay?'rgba(52,96,48,.75)':'rgba(18,40,66,.85)';g.lineWidth=Math.max(1,s*.18);g.beginPath();g.moveTo(x,y+s*5);g.quadraticCurveTo(x+sway,y+s*2.5,x+sway*.4,y);g.stroke();
+    const fx=x+sway*.4;g.fillStyle=col;g.globalAlpha=.55+d*.45;
+    if(s>4){for(let p=0;p<6;p++){g.beginPath();g.ellipse(fx+Math.cos(p*1.047)*s*.8,y+Math.sin(p*1.047)*s*.55,s*.75,s*.42,p*1.047,0,7);g.fill()}g.fillStyle=isDay?'#f5a623':'#cfe0ff';g.beginPath();g.arc(fx,y,s*.38,0,7);g.fill()}
+    else{g.beginPath();g.arc(fx,y,s,0,7);g.fill()}
+    g.globalAlpha=1;
+  }
+  return c;
+}
+function paint(){
+  sc.drawImage(night,0,0);
+  if(sun<=0)return;
+  const t=tmp.getContext('2d');t.globalCompositeOperation='source-over';t.clearRect(0,0,W,H);t.drawImage(day,0,0);
+  t.globalCompositeOperation='destination-in';
+  const a=sun*H*1.6-H*.6,m=t.createLinearGradient(0,a,0,a+H*.6);
+  for(let i=0;i<=6;i++)m.addColorStop(i/6,`rgba(0,0,0,${.5+.5*Math.cos(Math.PI*i/6)})`);
+  t.fillStyle=m;t.fillRect(0,0,W,H);sc.drawImage(tmp,0,0);
+}
+function mist(){
+  const a=make(Math.ceil(W/5),Math.ceil(H/5)),b=make(Math.ceil(W/18),Math.ceil(H/18));
+  b.getContext('2d').drawImage(night,0,0,b.width,b.height);a.getContext('2d').drawImage(b,0,0,a.width,a.height);
+  fc.globalCompositeOperation='source-over';fc.drawImage(a,0,0,W,H);
+  fc.fillStyle='rgba(188,204,232,.24)';fc.fillRect(0,0,W,H);
+  const r=rng(5);
+  for(let i=0;i<W*H/2600;i++){const x=r()*W,y=r()*H,s=.6+Math.pow(r(),4)*7;fc.fillStyle='rgba(6,14,40,.28)';fc.beginPath();fc.arc(x,y,s,0,7);fc.fill();fc.fillStyle='rgba(225,238,255,.5)';fc.beginPath();fc.arc(x+s*.3,y+s*.35,s*.42,0,7);fc.fill()}
+  cells=new Uint8Array(20*30);n=0;$('pct').textContent='0%';
+}
+function wipe(x,y){
+  if(done)return;
+  const R=Math.min(W,H)*.12,p=last||{x,y},steps=Math.max(1,Math.ceil(Math.hypot(x-p.x,y-p.y)/(R*.3)));
+  fc.globalCompositeOperation='destination-out';
+  for(let i=1;i<=steps;i++){
+    const cx=p.x+(x-p.x)*i/steps,cy=p.y+(y-p.y)*i/steps,g=fc.createRadialGradient(cx,cy,0,cx,cy,R);
+    g.addColorStop(0,'rgba(0,0,0,.95)');g.addColorStop(.55,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');fc.fillStyle=g;fc.beginPath();fc.arc(cx,cy,R,0,7);fc.fill();
+    for(let k=0;k<600;k++)if(!cells[k]&&Math.hypot((k%20+.5)*W/20-cx,((k/20|0)+.5)*H/30-cy)<R*.8){cells[k]=1;n++}
+  }
+  last={x,y};
+  const pc=Math.min(100,Math.round(n/(600*.34)*100));$('pct').textContent=pc+'%';
+  if(pc>=100)reveal();
+}
+function reveal(){
+  done=true;cancelAnimationFrame(raf);clearTimeout(timer);body.classList.add('open');
+  const t0=performance.now();
+  const rise=t=>{const k=Math.min(1,Math.max(0,(t-t0-700)/2800));sun=calm?1:k*k*(3-2*k);paint();if(sun<1)raf=requestAnimationFrame(rise)};
+  raf=requestAnimationFrame(rise);
+}
+function auto(){
+  const t0=performance.now(),go=t=>{if(done)return;const k=(t-t0)/3200,an=k*Math.PI*7,rad=k*Math.min(W,H)*.55;wipe(W/2+Math.cos(an)*rad,H*.48+Math.sin(an)*rad*1.25);if(k<1.15)raf=requestAnimationFrame(go);else reveal()};
+  raf=requestAnimationFrame(go);
+}
+function start(){
+  cancelAnimationFrame(raf);clearTimeout(timer);done=false;sun=0;last=null;body.classList.remove('open');paint();mist();
+  if(calm)reveal();else timer=setTimeout(auto,3000);
+}
+function size(){
+  if(innerWidth===CW)return;CW=innerWidth;
+  const d=Math.min(devicePixelRatio||1,1.5);W=Math.round(S.clientWidth*d);H=Math.round(S.clientHeight*d);
+  S.width=F.width=W;S.height=F.height=H;tmp=make(W,H);night=field(false);day=field(true);
+  if(done){sun=1;paint()}else start();
+}
+const at=e=>{const b=F.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]};
+F.addEventListener('pointerdown',e=>{cancelAnimationFrame(raf);clearTimeout(timer);last=null;F.setPointerCapture(e.pointerId);wipe(...at(e))});
+F.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse'){cancelAnimationFrame(raf);clearTimeout(timer);wipe(...at(e))}});
+F.addEventListener('pointerup',()=>{last=null;if(!done){clearTimeout(timer);timer=setTimeout(auto,4000)}});
+$('again').addEventListener('click',start);
+addEventListener('resize',size);
+let i=0;
+[['Talk to',''],['your people.','serif']].forEach(([text,cls])=>{const line=document.createElement('span');line.className='l '+cls;line.setAttribute('aria-hidden','true');for(const ch of text){const s=document.createElement('span');s.className='ch';s.textContent=ch;s.style.transitionDelay=(.15+i++*.045)+'s';line.appendChild(s)}$('h').appendChild(line)});
+size();
+})();
+</script>
+</body>
+</html>
