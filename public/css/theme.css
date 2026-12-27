@@ -1,0 +1,104 @@
+/* "Sidi Bou" theme: whitewash, door blue, bougainvillea. Flat: no glow, no glass, no gradients.
+   To go back to the old look, remove the <link> to this file in index.html. */
+html:root, html:root[data-theme="light"], html:root[data-theme="dark"] {
+  color-scheme: dark;
+  --wall:#06102A; --lime:#0E1F42; --ink:#EAF1FF; --door:#2A64C4; --deep:#0C2450; --flower:#C92A68; --line:#28426F; --sky:#9CC2FF;
+  --ios-bg:#06102A; --ios-surface:#0E1F42; --ios-surface-2:#172E58; --ios-separator:#28426F;
+  --ios-blue:#2A64C4; --ios-label:#EAF1FF; --ios-label-2:#9DB0D0;
+}
+html body { background:var(--wall) !important; color:var(--ink); font-family:'Figtree',system-ui,sans-serif; animation:none !important; }
+html.is-phone::before, .glow-orb, .wl-orb, .parallax-blob, #loginParallaxBg { display:none !important; }
+html body *, html body *::before, html body *::after { text-shadow:none; }
+
+/* header: blue door with a tile band underneath */
+html body .chat-header { background:var(--door); border-radius:0 0 22px 22px; padding:14px 18px 20px; position:relative; border:0; }
+html body .chat-header::after { content:''; position:absolute; left:18px; right:18px; bottom:6px; height:8px;
+  background:radial-gradient(circle at 8px 4px,#fff 3px,transparent 3.5px) 0 0/22px 8px repeat-x; opacity:.55; }
+html body .chat-title, html body .chat-title.shiny { font:800 24px 'Bricolage Grotesque',sans-serif; letter-spacing:-.02em; background:none; -webkit-text-fill-color:#fff; color:#fff; filter:none; animation:none; }
+html body .online-pill, html body #user-display-tag { background:var(--lime); color:var(--deep); border:0; box-shadow:none; }
+html body .online-pill b { color:var(--deep); }
+
+/* chat: a doorway arch */
+html body #chat-box, html body #dm-box, html body #ai-chat-box { background:var(--lime); border:2px solid var(--door); border-radius:44px 44px 14px 14px; box-shadow:none; padding-top:26px; }
+html body .msg.other-msg, html body #chat-box .msg.other-msg { background:#172E58; background-image:none; color:var(--ink); box-shadow:none; border:0; }
+html body .msg.my-msg, html body #chat-box .msg.my-msg { background:var(--door); background-image:none; color:#fff; box-shadow:none; border:0; }
+html body .msg.other-msg a.msg-link { color:var(--door); }
+html body .msg.my-msg a.msg-link { color:#fff; }
+html body #chat-box .msg-name { color:var(--flower); filter:none; }
+html body .msg .reply-quote { background:rgba(0,0,0,.25); border-left:3px solid var(--flower); color:var(--ink); }
+html body .msg .reply-quote * { color:var(--ink); }
+html body #chat-box .msg > .av, html body .hs-row .av { border-radius:50% 50% 8px 8px; box-shadow:none; }
+
+/* inputs and buttons */
+html body #message, html body input[type="text"], html body input[type="email"], html body input[type="password"], html body textarea {
+  background:var(--lime) !important; color:var(--ink) !important; border:2px solid var(--line) !important; border-radius:12px !important; box-shadow:none !important; }
+html body input:focus, html body textarea:focus { border-color:var(--door) !important; }
+html body input::placeholder, html body textarea::placeholder { color:#8FA3C4; }
+html body .input-area button, html body .login-card button[type="submit"], html body .login-card .btn-primary, html body #btn-login {
+  background:var(--flower) !important; color:#fff !important; border-radius:12px !important; box-shadow:none !important; }
+html body .ai-btn { border-radius:14px; box-shadow:none; }
+
+/* login */
+html body .login-card, html body .modal-card { background:var(--lime) !important; color:var(--ink); border:2px solid var(--door) !important; border-radius:120px 120px 18px 18px !important; box-shadow:10px 10px 0 var(--door) !important; -webkit-backdrop-filter:none; backdrop-filter:none; padding-top:48px !important; }
+html body .modal-card { border-radius:34px 34px 14px 14px !important; padding-top:26px !important; box-shadow:none !important; }
+html body .login-card h1, html body .login-card h2, html body .login-card label, html body .login-card p, html body .modal-card h2, html body .modal-card h3, html body .modal-card label, html body .modal-card p, html body .modal-card span { color:var(--ink) !important; -webkit-text-fill-color:currentColor; }
+html body .login-card h1, html body .login-card h2 { font-family:'Bricolage Grotesque',sans-serif; background:none; }
+
+/* side panel on wide screens */
+html body #hm-side .hs-card { background:var(--deep); background-image:none; color:#fff; border-radius:90px 90px 18px 18px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; padding-top:26px; }
+html body #hm-side .hs-head, html body #hm-side .hs-sub { color:#AFC5E4; }
+html body #hm-side .hs-name { color:#fff; }
+html body #hm-side .hs-pres { box-shadow:0 0 0 2.5px var(--deep); }
+
+/* no coloured washes behind anything */
+html::before, html::after, html body::before, html body::after { display:none !important; }
+html body #chat-screen, html body .chat-container { background:transparent; }
+html body .ai-btn { background:var(--lime); color:var(--door); border:2px solid var(--line); }
+
+/* welcome tour */
+html body #welcome-overlay { background:var(--wall); color:var(--ink); -webkit-backdrop-filter:none; backdrop-filter:none; }
+html body #welcome-overlay .wl-orbs { display:none; }
+html body #welcome-overlay :is(h1,h2,h3,p,span,small,b,li,.wl-title,.wl-sub,.wl-note,.wl-hint) { color:var(--ink); -webkit-text-fill-color:currentColor; background:none; filter:none; }
+html body #welcome-overlay :is(h1,h2,.wl-title) { font-family:'Bricolage Grotesque',sans-serif; color:var(--door); }
+html body #welcome-overlay .wl-eyebrow { border:2px solid var(--flower); background:none; }
+html body #welcome-overlay .wl-eyebrow, html body #welcome-overlay .wl-eyebrow * { color:var(--flower); }
+html body #welcome-overlay .wl-cta { background:var(--flower); color:#fff; box-shadow:none; border-radius:12px; }
+html body #welcome-overlay .wl-cta * { color:#fff; }
+html body #welcome-overlay :is(.wl-ghost,.wl-x) { background:var(--lime); color:var(--door); border:2px solid var(--door); box-shadow:none; }
+html body #welcome-overlay .wl-card { background:var(--lime); border:2px solid var(--line); box-shadow:none; }
+/* an arch behind the welcome title */
+html body #welcome-overlay .wl-hero-in { border:2px solid var(--door); border-radius:999px 999px 18px 18px; background:var(--lime); padding:64px 22px 30px; max-width:min(440px,calc(100vw - 32px)); margin-inline:auto; box-shadow:8px 8px 0 var(--door); }
+
+/* leftovers of the old look: aurora canvas, sparks, pointer spotlights */
+#aurora-canvas, #spark-canvas { display:none !important; }
+html body .login-card::after, html body .modal-card::after { display:none !important; }
+/* login */
+html body .login-card h1, html body .login-card h1.shiny { color:var(--door) !important; -webkit-text-fill-color:var(--door); background:none; animation:none; filter:none; }
+html body #link-forgot { color:var(--door) !important; }
+html body .social-btn { background:var(--lime) !important; color:var(--ink) !important; border:2px solid var(--line) !important; box-shadow:none !important; }
+html body .social-btn * { color:var(--ink) !important; }
+/* welcome tour buttons */
+html body #welcome-overlay .wl-cta { background:none; }
+html body #welcome-overlay .wl-cta button:not(.wl-ghost) { background:var(--flower); color:#fff; -webkit-text-fill-color:#fff; box-shadow:none; border-radius:12px; }
+
+/* round toolbar buttons: visible on white */
+html body .media-actions-row .icon-btn { background:var(--lime) !important; color:var(--door) !important; border:2px solid var(--line) !important; box-shadow:none !important; }
+html body .media-actions-row .icon-btn * { color:var(--door) !important; }
+html body #hm-side .hs-head b { background:var(--lime); color:var(--deep); }
+
+/* ---- night ---- */
+/* text that was door-blue needs a lighter blue on a dark sky */
+html body .msg.other-msg a.msg-link, html body .login-card h1, html body .login-card h1.shiny, html body #link-forgot,
+html body #welcome-overlay :is(h1,h2,.wl-title), html body #welcome-overlay :is(.wl-ghost,.wl-x), html body .ai-btn,
+html body .media-actions-row .icon-btn, html body .media-actions-row .icon-btn * { color:var(--sky) !important; -webkit-text-fill-color:var(--sky); }
+html body .online-pill, html body .online-pill b, html body #user-display-tag, html body #hm-side .hs-head b { color:var(--ink); }
+/* a few still stars */
+html body { background-color:var(--wall) !important; background-image:
+  radial-gradient(1.2px 1.2px at 40px 60px,#dce8ff 50%,transparent 51%), radial-gradient(1px 1px at 190px 25px,#9CC2FF 50%,transparent 51%),
+  radial-gradient(1.4px 1.4px at 130px 170px,#fff 50%,transparent 51%), radial-gradient(1px 1px at 260px 120px,#dce8ff 50%,transparent 51%) !important;
+  background-size:310px 260px !important; }
+/* crescent over the welcome arch */
+html body #welcome-overlay .wl-hero-in::before { content:''; display:block; width:34px; height:34px; border-radius:50%; margin:-22px auto 16px; box-shadow:inset -10px 6px 0 #FFD58A; }
+/* readable small text at night */
+html body #chat-box .msg-name { color:#FF8AB5; }
+html body .login-card :is(.divider, .divider span, [class*="divider"], a[href*="terms"]) { color:var(--ios-label-2) !important; }
